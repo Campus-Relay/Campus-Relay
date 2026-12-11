@@ -1,0 +1,189 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireMember, destination } from "@/lib/access";
+import { database } from "@/lib/supabase/server";
+import { siteUrl } from "@/lib/supabase/config";
+import { authSchema, profileSchema, questionSchema, answerSchema } from "@/lib/validation";
+import { reportReasons } from "@/lib/catalog";
+
+type ActionState = { error?: string; success?: string };
+type MutationResult = { error: { code?: string; message: string } | null };
+const value = (form: FormData, key: string) => {
+  const entry = form.get(key);
+  return typeof entry === "string" ? entry : "";
+};
+const values = (form: FormData, key: string) => form.getAll(key).filter((entry): entry is string => typeof entry === "string");
+const check = (form: FormData, key: string) => value(form, key) === "on";
+const uuid = z.uuid();
+const safeErrors = /^(Rate limit reached|Sign in to continue|Verify your email|This account is restricted|Finish setting up|Provide|Select valid|Question unavailable|Answer unavailable|Only the question author|Choose|You cannot vote|Moderator access required|Content unavailable|This account cannot be restricted)/;
+
+function result(response: MutationResult, success: string): ActionState {
+  if (!response.error) return { success };
+  if (response.error.code === "23505") return { error: "That username is already taken." };
+  return { error: safeErrors.test(response.error.message) ? response.error.message : "CampusRelay couldn’t save that change. Check your inputs and try again." };
+}
+
+export async function authenticate(_: ActionState, form: FormData): Promise<ActionState> {
+  const details = authSchema.safeParse({ email: value(form, "email").trim(), password: value(form, "password") });
+  if (!details.success) return { error: "Enter a valid email address and a password of 8–128 characters." };
+  const db = await database();
+  if (!db) return { error: "Sign-in is currently unavailable." };
+  const next = destination(value(form, "next"));
+  const guide = value(form, "guide") === "1";
+  if (value(form, "mode") === "register") {
+    const callback = new URL("/auth/confirm", siteUrl);
+    callback.searchParams.set("next", next);
+    if (guide) callback.searchParams.set("guide", "1");
+    const { data, error } = await db.auth.signUp({
+      ...details.data, options: { emailRedirectTo: callback.href },
+    });
+    if (error) return { error: error.status === 429 ? "Too many attempts. Please try again later." : "Registration is currently unavailable. Please try again." };
+    if (!data.session) return { success: "Check your inbox for a confirmation link. You can sign in after confirming your email." };
+  } else {
+    const { error } = await db.auth.signInWithPassword(details.data);
+    if (error) return { error: error.code === "email_not_confirmed" ? "Confirm your email before signing in." : "Sign-in failed. Check your email and password and try again." };
+  }
+  revalidatePath("/", "layout");
+  redirect(guide ? "/onboarding?guide=1&next=" + encodeURIComponent(next) : next);
+}
+
+export async function signOut() {
+  const db = await database();
+  await db?.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+export async function saveProfile(_: ActionState, form: FormData): Promise<ActionState> {
+  const from = value(form, "from") === "settings" ? "/settings" : "/onboarding";
+  const { db } = await requireMember(from, false);
+  const checked = profileSchema.safeParse({
+    name: value(form, "name"), username: value(form, "username"), bio: value(form, "bio"),
+    university: value(form, "university") || null, mode: value(form, "mode"), interests: values(form, "interests"),
+    expertise: values(form, "expertise"), language: value(form, "language"),
+  });
+  if (!checked.success) return { error: checked.error.issues[0].message };
+  const data = checked.data;
+  const response = result(await db.rpc("relay_save_profile", {
+    name_value: data.name, username_value: data.username, bio_value: data.bio, university_value: data.university,
+    account_mode: data.mode, interests_value: data.interests, expertise_value: data.expertise,
+    available_value: check(form, "available"), notify_value: check(form, "notify"), language_value: data.language,
+  }), "Your profile has been saved.");
+  if (!response.error) {
+    revalidatePath("/", "layout");
+    if (from === "/onboarding") redirect(destination(value(form, "next")));
+  }
+  return response;
+}
+
+export async function askQuestion(_: ActionState, form: FormData): Promise<ActionState> {
+  const { db } = await requireMember("/ask");
+  const checked = questionSchema.safeParse({
+    title: value(form, "title"), body: value(form, "body"), topic: value(form, "topic"),
+    university: value(form, "university") || null, extra: values(form, "extra"), language: value(form, "language"),
+  });
+  if (!checked.success) return { error: checked.error.issues[0].message };
+  const data = checked.data;
+  const mutation = await db.rpc("relay_create_question", {
+    title_value: data.title, body_value: data.body, topic_value: data.topic, university_value: data.university,
+    extra_topics: data.extra, language_value: data.language,
+  });
+  if (mutation.error) return result(mutation, "");
+  revalidatePath("/");
+  revalidatePath("/board");
+  redirect("/q/" + mutation.data);
+}
+
+export async function editQuestion(q: { id: string; slug: string }, _: ActionState, form: FormData): Promise<ActionState> {
+  const path = "/q/" + q.slug;
+  const { db } = await requireMember(path);
+  const checked = questionSchema.pick({ title: true, body: true }).safeParse({ title: value(form, "title"), body: value(form, "body") });
+  if (!checked.success) return { error: checked.error.issues[0].message };
+  const response = result(await db.rpc("relay_edit_question", { target: q.id, title_value: checked.data.title, body_value: checked.data.body }), "Question updated.");
+  if (!response.error) revalidatePath(path);
+  return response;
+}
+
+export async function saveAnswer(q: { id: string; slug: string }, answer: string | null, _: ActionState, form: FormData): Promise<ActionState> {
+  const path = "/q/" + q.slug;
+  const { db } = await requireMember(path);
+  const checked = answerSchema.safeParse({
+    body: value(form, "body"), kind: value(form, "kind"),
+    sources: value(form, "sources").split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
+  });
+  if (!checked.success) return { error: checked.error.issues[0].message };
+  const response = result(await db.rpc("relay_save_answer", {
+    target: q.id, edit_id: answer, body_value: checked.data.body, type_value: checked.data.kind, source_urls: checked.data.sources,
+  }), answer ? "Answer updated." : "Answer posted.");
+  if (!response.error) {
+    revalidatePath(path);
+    revalidatePath("/board");
+  }
+  return response;
+}
+
+type QuestionCommand = { id: string; slug: string; answer?: string | null } & (
+  { type: "vote" | "bookmark"; enabled: boolean } | { type: "accept" | "report" }
+);
+export async function questionAction(command: QuestionCommand, _: ActionState, form: FormData): Promise<ActionState> {
+  const path = "/q/" + command.slug;
+  const { db } = await requireMember(path);
+  const target = command.id;
+  const answer_value = command.answer ?? null;
+  if (!uuid.safeParse(target).success || (answer_value && !uuid.safeParse(answer_value).success)) return { error: "This contribution is unavailable." };
+  let response: ActionState;
+  switch (command.type) {
+    case "vote": response = result(await db.rpc("relay_vote", { target, answer_value, enabled: command.enabled }), command.enabled ? "Helpful vote added." : "Helpful vote removed."); break;
+    case "bookmark": response = result(await db.rpc("relay_bookmark", { target, enabled: command.enabled }), command.enabled ? "Question saved." : "Question removed from saved."); break;
+    case "accept": response = result(await db.rpc("relay_accept", { target, answer_value }), answer_value ? "Answer accepted." : "Acceptance removed."); break;
+    case "report": {
+      const reason = value(form, "reason");
+      const details = value(form, "details").trim();
+      if (!Object.hasOwn(reportReasons, reason) || details.length > 1000) return { error: "Select a valid reason and keep the details within 1,000 characters." };
+      response = result(await db.rpc("relay_report", { target, answer_value, reason_value: reason, details_value: details }), "Report sent to the moderators.");
+      break;
+    }
+  }
+  if (!response.error) {
+    revalidatePath(path);
+    if (command.type === "bookmark") revalidatePath("/saved");
+  }
+  return response;
+}
+
+export async function readNotification(id: string | null) {
+  const { db } = await requireMember("/notifications");
+  const response = await db.rpc("relay_read_notification", { target: id });
+  if (response.error) throw new Error("Notification update failed");
+  revalidatePath("/notifications");
+}
+
+export async function requestDeletion(_: ActionState, form: FormData): Promise<ActionState> {
+  const { db } = await requireMember("/settings");
+  if (!check(form, "confirm")) return { error: "Confirm that you want to request deletion." };
+  const response = result(await db.rpc("relay_request_deletion"), "Your deletion request has been recorded.");
+  if (!response.error) revalidatePath("/settings");
+  return response;
+}
+
+export async function moderate(_: ActionState, form: FormData): Promise<ActionState> {
+  const { db } = await requireMember("/admin");
+  const target = value(form, "target");
+  const operation = value(form, "operation");
+  const reason = value(form, "reason").trim();
+  if (!uuid.safeParse(target).success || reason.length < 5 || reason.length > 2000) return { error: "Enter a valid content ID and a reason of 5–2,000 characters." };
+  let response: ActionState;
+  if (operation === "verified" || operation === "needs_changes") {
+    const due = value(form, "due");
+    if (!z.iso.date().safeParse(due).success) return { error: "Enter a review due date." };
+    response = result(await db.rpc("relay_review", { target, result_value: operation, reason_value: reason, due_value: due + "T23:59:59+08:00" }), "Review recorded.");
+  } else {
+    if (!["hide", "restore", "resolve", "restrict", "unrestrict"].includes(operation)) return { error: "Choose a moderation action." };
+    response = result(await db.rpc("relay_moderate", { target, operation, reason_value: reason }), "Moderation action recorded.");
+  }
+  if (!response.error) revalidatePath("/", "layout");
+  return response;
+}

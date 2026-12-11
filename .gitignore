@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+.vercel/
+*.tsbuildinfo
+playwright-report/
+test-results/
+coverage/
+supabase/.temp/
+supabase/.branches/
+CampusRelay Brand and Color System.png

@@ -1,0 +1,57 @@
+# Deploy CampusRelay
+
+## Supabase project
+
+Use the dedicated CampusRelay project or create one in the Supabase dashboard. Select the organization and region that suit your audience and data requirements. Keep the project reference and initial database password in your password manager.
+
+In a terminal signed in to the project with the current [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), run from this checkout:
+
+```powershell
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push --dry-run --remote
+supabase db push --include-seed --remote
+supabase migration list --remote
+```
+
+Check the linked project before the push. The seed contains only topics, universities and resources. Do not use the local Auth configuration as hosted configuration. [Hosted migration guide](https://supabase.com/docs/guides/deployment/database-migrations)
+
+## Auth and email
+
+1. In Supabase **Authentication → Sign In / Providers**, enable Email signups and email confirmation. Configure a custom SMTP sender under **Authentication → SMTP Settings** for public registration. Supabase’s built-in sender is limited to team addresses. Verify the sending domain before launch.
+2. Under **Authentication → URL Configuration**, set **Site URL** to the actual HTTPS production origin. In **Redirect URLs**, allow the production origin’s `/auth/confirm**` path and add the corresponding localhost path only for development. Use an explicit URL for staging when needed.
+3. Under **Authentication → Email Templates → Confirm signup**, set the link to `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`. CampusRelay supplies an allowed redirect URL with a `next` query parameter. Update any resend template using the same confirmation link. Keep email link tracking disabled for this link.
+4. Verify delivery and confirmation using a real address outside the Supabase team. Review the Auth rate limits for the chosen SMTP provider before opening registration.
+
+[Supabase SSR Auth](https://supabase.com/docs/guides/auth/server-side/creating-a-client) · [Supabase SMTP and auth tests](https://supabase.com/docs/guides/auth/testing-auth-flows) · [Redirect configuration](https://supabase.com/docs/guides/auth/redirect-urls)
+
+## GitHub and Vercel
+
+1. Import [Campus-Relay/Campus-Relay](https://github.com/Campus-Relay/Campus-Relay) in the intended Vercel team. Install or authorize Vercel’s GitHub app for that repository if the team cannot see it. Select Next.js and Node.js 24. Check the plan and GitHub organization permissions before importing.
+2. Under **Project Settings → Environment Variables**, configure Production. Use separate test Supabase credentials for Preview if you enable it with working authentication.
+   - `NEXT_PUBLIC_SUPABASE_URL` is the project URL from the Supabase **Connect** dialog.
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the publishable key. With an older Supabase project, use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead.
+   - `NEXT_PUBLIC_SITE_URL` is the actual canonical origin, for example the production domain assigned by Vercel. Keep it identical to the Supabase Site URL, without a trailing slash.
+3. Deploy or redeploy after configuring those variables. Vercel builds public variables into the application, so use a new deployment when they change.
+
+CampusRelay uses no paid AI API or service-role key. SMTP credentials belong in Supabase, and Vercel and GitHub authentication should use the dashboard or CLI sign-in. Never commit `.env.local`.
+
+[Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) · [Vercel environment variables](https://vercel.com/docs/environment-variables) · [Vercel Hobby terms](https://vercel.com/docs/plans/hobby)
+
+## First administrator and public smoke test
+
+1. Register, confirm your email and complete onboarding first. Find the account UUID under **Authentication → Users**.
+2. As the Supabase project owner, use SQL Editor and replace the example UUID in this exact-value query. The join ensures the profile already exists.
+
+```sql
+insert into public.user_roles (user_id, role)
+select id, 'admin'
+from public.profiles
+where id = '00000000-0000-0000-0000-000000000000'::uuid
+on conflict (user_id) do update set role=excluded.role;
+```
+
+3. Verify the deployment from a private browser window. Open the homepage, board, university and resources pages. Use a test environment for writing test content.
+4. On the test deployment, register and verify two accounts. Complete onboarding, ask from one account, answer from the second, then return to the first to vote, bookmark and accept. Sign out to confirm the resolved question is public.
+5. Report a contribution, verify the reporting account cannot read the moderation queue, then resolve the report with the moderator account. Check the audit event.
+6. Verify registration mail delivery, the canonical URL, accessibility of navigation at 375px and the operator contact details in the terms and privacy notice.
