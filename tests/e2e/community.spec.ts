@@ -45,8 +45,14 @@ for (const width of [1440, 375]) {
     const [guideContext, authorContext, adminContext, viewerContext] = await Promise.all([
       browser.newContext(settings), browser.newContext(settings), browser.newContext(settings), browser.newContext(settings),
     ]);
+    for (const context of [guideContext, authorContext, adminContext, viewerContext]) {
+      context.setDefaultTimeout(10000);
+      context.setDefaultNavigationTimeout(15000);
+    }
     try {
-      await viewerContext.addInitScript(() => localStorage.setItem("campusrelay-tour-v1", "1"));
+      await viewerContext.addInitScript(() => {
+        if (location.origin !== "null") localStorage.setItem("campusrelay-tour-v1", "1");
+      });
       const [guide, author, admin, viewer] = await Promise.all([guideContext.newPage(), authorContext.newPage(), adminContext.newPage(), viewerContext.newPage()]);
       const guideName = "guide_" + suffix;
       await register(guide, guideName, true);
@@ -82,7 +88,7 @@ for (const width of [1440, 375]) {
       expect(await viewer.evaluate(() => document.body.dataset.launchFixture)).toBe("present");
 
       await guide.goto("/notifications");
-      await guide.getByRole("link", { name: title }).click();
+      await guide.getByRole("link", { name: title }).click({ timeout: 10000 });
       const thread = guide.url();
       const answer = "The student services office can help you learn about campus housing and rental options.";
       await guide.getByText("Write an answer", { exact: true }).click();
@@ -102,7 +108,7 @@ for (const width of [1440, 375]) {
       await guide.goto("/admin");
       await expect(guide).toHaveURL(/\/$/);
     } finally {
-      await Promise.all([guideContext.close(), authorContext.close(), adminContext.close(), viewerContext.close()]);
+      await Promise.allSettled([guideContext.close(), authorContext.close(), adminContext.close(), viewerContext.close()]);
     }
   });
 }
