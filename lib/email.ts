@@ -1,4 +1,4 @@
-import { siteUrl } from "@/lib/supabase/config";
+import { siteUrl } from "@/lib/site";
 
 function escapeHtml(value: string) {
   return value

@@ -1,8 +1,3 @@
-import { headers } from "next/headers";
-
-const deploymentHost = /\.vercel\.app$/i;
-const validHost = /^[a-z0-9.-]+(:\d{1,5})?$/i;
-
 function origin(value: string | undefined) {
   if (!value?.trim()) return null;
   try {
@@ -14,23 +9,12 @@ function origin(value: string | undefined) {
   }
 }
 
-async function requestOrigin() {
-  const request = await headers();
-  const host = (request.get("x-forwarded-host") ?? request.get("host") ?? "").split(",")[0].trim().toLowerCase();
-  if (!validHost.test(host)) return null;
-  const proto = request.get("x-forwarded-proto")?.split(",")[0].trim();
-  const protocol = proto === "https" || proto === "http" ? proto : /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? "http" : "https";
-  return protocol + "://" + host;
+// Canonical links and Auth callbacks share a trusted origin for each environment.
+export function resolveSiteUrl(override?: string, publicUrl?: string, environment?: string) {
+  const configured = origin(override) ?? origin(publicUrl);
+  if (environment !== "production") return configured ?? "http://localhost:3000";
+  if (configured?.startsWith("https://") && !/\.vercel\.app$/i.test(new URL(configured).hostname)) return configured;
+  return "https://campusrelay.online";
 }
 
-// Supabase falls back to the dashboard Site URL when the redirect it receives is not allowed.
-// Use the canonical origin for email links, but never send a production visitor to a Vercel preview host.
-export async function siteOrigin() {
-  const configured = origin(process.env.SITE_URL) ?? origin(process.env.NEXT_PUBLIC_SITE_URL);
-  const current = await requestOrigin();
-  if (!configured) return current ?? "http://localhost:3000";
-  if (current && deploymentHost.test(new URL(configured).hostname) && !deploymentHost.test(new URL(current).hostname)) {
-    return current;
-  }
-  return configured;
-}
+export const siteUrl = resolveSiteUrl(process.env.SITE_URL, process.env.NEXT_PUBLIC_SITE_URL, process.env.VERCEL_ENV);

@@ -75,6 +75,17 @@ test("first-visit tour is skippable, persists, and can be replayed", async ({ pa
   await expect(tour).toBeHidden();
 });
 
+test("the board keeps a visitor’s theme after navigation", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("campusrelay-tour-v1", "1"));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/board");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Switch between light and dark mode" }).filter({ visible: true }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/universities");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
 test("confirmation recovery preserves the original destination", async ({ page }) => {
   await page.goto("/auth/confirm?code=already-used-code&next=%2Fask&guide=1");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();

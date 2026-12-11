@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin, requireMember, destination } from "@/lib/access";
 import { database } from "@/lib/supabase/server";
-import { siteOrigin } from "@/lib/site";
+import { siteUrl } from "@/lib/site";
 import { authSchema, profileSchema, questionSchema, answerSchema } from "@/lib/validation";
 import { reportReasons } from "@/lib/catalog";
 import { authPath, pendingEmailCookie } from "@/lib/auth-flow";
@@ -44,7 +44,7 @@ export async function authenticate(_: ActionState, form: FormData): Promise<Acti
   const next = destination(value(form, "next"));
   const guide = value(form, "guide") === "1";
   const emailCookie = await cookies();
-  const origin = await siteOrigin();
+  const origin = siteUrl;
   const rememberEmail = () => emailCookie.set(pendingEmailCookie, details.data.email, {
     httpOnly: true, secure: origin.startsWith("https://"), sameSite: "lax", path: "/", maxAge: 60 * 60,
   });

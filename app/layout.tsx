@@ -9,7 +9,7 @@ import { SiteLive } from "@/components/site-live";
 import { SiteTour } from "@/components/site-tour";
 import { ownProfile } from "@/lib/data";
 import { session } from "@/lib/supabase/server";
-import { siteUrl } from "@/lib/supabase/config";
+import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
