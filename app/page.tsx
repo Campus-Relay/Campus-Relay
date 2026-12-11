@@ -299,7 +299,7 @@ export default async function Home() {
           action={`View all ${resources.length} resources`}
         />
         <div className="grid-3">
-          {resources.slice(0, 3).map((resource) => (
+          {resources.filter(({ category }) => category === "visas").slice(0, 3).map((resource) => (
             <ResourceCard key={resource.slug} resource={resource} />
           ))}
         </div>
