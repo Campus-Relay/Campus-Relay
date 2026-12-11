@@ -15,19 +15,44 @@ export function LiveRefresh() {
     if (!backendConfigured) return;
     const db = createBrowserClient(supabaseUrl!, supabaseKey!);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastVersion: number | undefined;
+    let checking = false;
+    let active = true;
     const refresh = () => {
       clearTimeout(timer);
       timer = setTimeout(() => router.refresh(), 175);
     };
+    const refreshVersion = (version: unknown) => {
+      if (!active || typeof version !== "number" || (lastVersion !== undefined && version <= lastVersion)) return;
+      lastVersion = version;
+      refresh();
+    };
+    // The version check catches changes missed while Realtime reconnects.
+    const checkVersion = async () => {
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
+      try {
+        const { data } = await db.from("board_updates").select("version").eq("id", 1).single();
+        refreshVersion(data?.version);
+      } finally {
+        checking = false;
+      }
+    };
     const channel = db.channel("board")
       .on("postgres_changes", { event: "*", schema: "public", table: "questions", filter: "moderation_status=eq.approved" }, refresh)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "board_updates" }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "board_updates" }, ({ new: row }) => refreshVersion(row.version))
       .subscribe((status) => {
         setConnected(status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") refresh();
       });
+    void checkVersion();
+    const watchdog = window.setInterval(checkVersion, 8000);
+    document.addEventListener("visibilitychange", checkVersion);
     return () => {
+      active = false;
       clearTimeout(timer);
+      window.clearInterval(watchdog);
+      document.removeEventListener("visibilitychange", checkVersion);
       void db.removeChannel(channel);
     };
   }, [router]);

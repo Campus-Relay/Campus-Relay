@@ -89,6 +89,7 @@ for (const width of [1440, 375]) {
 
       await guide.goto("/notifications");
       await guide.getByRole("link", { name: title }).click();
+      await expect(guide).toHaveURL(/\/q\//);
       const thread = guide.url();
       const answer = "The student services office can help you learn about campus housing and rental options.";
       await guide.getByText("Write an answer", { exact: true }).click();
@@ -96,6 +97,7 @@ for (const width of [1440, 375]) {
       await guide.getByRole("button", { name: "Post answer" }).click();
       await expect(guide.getByText("Answer submitted for moderation.")).toBeVisible();
       await author.goto(thread);
+      await expect(author.getByRole("heading", { name: title })).toBeVisible();
       await expect(author.getByText(answer, { exact: true })).toHaveCount(0);
       await approve(admin, "answer", answer);
       await author.reload();
