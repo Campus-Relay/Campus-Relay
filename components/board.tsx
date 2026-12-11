@@ -61,10 +61,11 @@ export async function Board({ params }: { params: Record<string, string | string
     return <li key={question.id}>
       <Link href={"/q/" + question.slug} className="board-row kanban-card">
         <div className="kanban-tags"><span className="kanban-topic">{topicNames.get(question.primary_topic) ?? question.primary_topic}</span>
+          {question.anonymous && <span className="badge">Anonymous · expires in 1 day</span>}
           {matches.has(question.id) && <span className="badge">Matched to you</span>}</div>
         <h3>{question.title}</h3>
         <p className="kanban-excerpt">{question.body}</p>
-        <div className="kanban-byline">{question.editorial ? <span>CampusRelay editorial</span> : person && <><span>{person.display_name}</span><ProfileBadges badges={person.profile_badges.map(({ badge }) => badge)} /></>}
+        <div className="kanban-byline">{question.editorial ? <span>CampusRelay editorial</span> : question.anonymous ? <span>Anonymous student</span> : person && <><span>{person.display_name}</span><ProfileBadges badges={person.profile_badges.map(({ badge }) => badge)} /></>}
           {campusName && <span>{campusName}</span>}</div>
         <div className="kanban-card-footer">
           <time dateTime={question.created_at}>{relativeDate(question.created_at)}</time>

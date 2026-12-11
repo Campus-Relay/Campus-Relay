@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/action-form";
 import { AuthPanel } from "@/components/auth-panel";
 import { authPath } from "@/lib/auth-flow";
 import { one, type SearchParams } from "@/lib/data";
-import { siteUrl } from "@/lib/supabase/config";
+import { siteOrigin } from "@/lib/site";
 import { database, session } from "@/lib/supabase/server";
 
 export const metadata = { title: "Email me a sign-in link", robots: { index: false, follow: false } };
@@ -15,7 +15,7 @@ async function sendLink(next: string, _: { error?: string; success?: string }, f
   if (!email.success) return { error: "Enter a valid email address." };
   const db = await database();
   if (!db || process.env.EMAIL_SIGN_IN_ENABLED !== "1") return { error: "Email sign-in is currently unavailable." };
-  const callback = new URL(authPath("/auth/confirm", next, false, { intent: "login" }), siteUrl);
+  const callback = new URL(authPath("/auth/confirm", next, false, { intent: "login" }), await siteOrigin());
   const { error } = await db.auth.signInWithOtp({
     email: email.data, options: { shouldCreateUser: false, emailRedirectTo: callback.href },
   });

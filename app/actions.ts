@@ -2,11 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin, requireMember, destination } from "@/lib/access";
 import { database } from "@/lib/supabase/server";
-import { siteUrl } from "@/lib/supabase/config";
+import { siteOrigin } from "@/lib/site";
 import { authSchema, profileSchema, questionSchema, answerSchema } from "@/lib/validation";
 import { reportReasons } from "@/lib/catalog";
 import { authPath, pendingEmailCookie } from "@/lib/auth-flow";
@@ -20,7 +21,7 @@ const value = (form: FormData, key: string) => {
 const values = (form: FormData, key: string) => form.getAll(key).filter((entry): entry is string => typeof entry === "string");
 const check = (form: FormData, key: string) => value(form, key) === "on";
 const uuid = z.uuid();
-const safeErrors = /^(Rate limit reached|Sign in to continue|Verify your email|This account is restricted|Finish setting up|Provide|Select valid|Question unavailable|Answer unavailable|Only the question author|Choose|You cannot vote|Moderator access required|Content unavailable|This account cannot be restricted)/;
+const safeErrors = /^(Rate limit reached|Sign in to continue|Verify your email|This account is restricted|Finish setting up|Provide|Select valid|Question unavailable|Answer unavailable|Only the question author|Choose|You cannot vote|Moderator access required|Content unavailable|This account cannot be restricted|This anonymous question)/;
 
 function result(response: MutationResult, success: string): ActionState {
   if (!response.error) return { success };
@@ -38,11 +39,12 @@ export async function authenticate(_: ActionState, form: FormData): Promise<Acti
   const next = destination(value(form, "next"));
   const guide = value(form, "guide") === "1";
   const emailCookie = await cookies();
+  const origin = await siteOrigin();
   const rememberEmail = () => emailCookie.set(pendingEmailCookie, details.data.email, {
-    httpOnly: true, secure: new URL(siteUrl).protocol === "https:", sameSite: "lax", path: "/", maxAge: 60 * 60,
+    httpOnly: true, secure: origin.startsWith("https://"), sameSite: "lax", path: "/", maxAge: 60 * 60,
   });
   if (register) {
-    const callback = new URL(authPath("/auth/confirm", next, guide, { intent: "signup" }), siteUrl);
+    const callback = new URL(authPath("/auth/confirm", next, guide, { intent: "signup" }), origin);
     const { data, error } = await db.auth.signUp({
       ...details.data, options: { emailRedirectTo: callback.href },
     });
@@ -123,6 +125,28 @@ export async function askQuestion(_: ActionState, form: FormData): Promise<Actio
   revalidatePath("/");
   revalidatePath("/board");
   redirect("/dashboard?submitted=question");
+}
+
+export async function askAnonymousQuestion(_: ActionState, form: FormData): Promise<ActionState> {
+  const checked = questionSchema.safeParse({
+    title: value(form, "title"), body: value(form, "body"), topic: value(form, "topic"),
+    university: value(form, "university") || null, extra: values(form, "extra"), language: value(form, "language"),
+  });
+  if (!checked.success) return { error: checked.error.issues[0].message };
+  const db = await database();
+  if (!db) return { error: "Posting is currently unavailable." };
+  const request = await headers();
+  const visitor = (request.get("x-forwarded-for") ?? request.get("x-real-ip") ?? "unknown").split(",")[0].trim();
+  const fingerprint = createHash("sha256").update(visitor + "|" + (request.get("user-agent") ?? "")).digest("hex");
+  const data = checked.data;
+  const mutation = await db.rpc("relay_create_anonymous_question", {
+    title_value: data.title, body_value: data.body, topic_value: data.topic, university_value: data.university,
+    extra_topics: data.extra, language_value: data.language, fingerprint_value: fingerprint,
+  });
+  if (mutation.error) return result(mutation, "");
+  revalidatePath("/");
+  revalidatePath("/board");
+  redirect("/q/" + String(mutation.data) + "?posted=anonymous");
 }
 
 export async function editQuestion(q: { id: string; slug: string }, _: ActionState, form: FormData): Promise<ActionState> {

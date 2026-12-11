@@ -206,6 +206,10 @@ describe("real SQL migration, data integrity and RLS", () => {
     await as(moderator, () => db.query("select public.relay_accept($1,$2)", [question, answer]));
     expect((await ranked("recommended")).rows[0]).toEqual({ id: answer });
     expect((await ranked("newest")).rows[0]).toEqual({ id: answer });
+    const board = await as(null, () => db.query("select username, points::int as points from public.relay_leaderboard(false,null)"));
+    expect(board.rows).toEqual([{ username: "student_two", points: 35 }, { username: "moderator_one", points: 3 }]);
+    const zero = await as(author, () => db.query("select username, points::int as points from public.relay_leaderboard(false,'student_one')"));
+    expect(zero.rows).toEqual([{ username: "student_one", points: 0 }]);
   });
 
   it("enforces RLS on every exposed table and audits confirmed account deletion", async () => {
@@ -222,6 +226,31 @@ describe("real SQL migration, data integrity and RLS", () => {
     expect(rows.rows).toEqual([{ helpful_count: 0, author_id: null }]);
     expect((await as(moderator, () => db.query("select action from public.moderation_log where target_id=$1 and action='user_deleted'", [guide]))).rows).toHaveLength(1);
     await expect(ask("A deleted account cannot keep posting", guide)).rejects.toThrow(/Verify your email/);
+  });
+
+  it("lets visitors post an anonymous question that expires after one day", async () => {
+    const fingerprint = "a".repeat(64);
+    const askAnonymous = (title: string) => as(null, () => db.query<{ slug: string }>(
+      "select public.relay_create_anonymous_question($1,$2,'housing',$3::uuid,'{visas}','English',$4) as slug",
+      [title, "I arrive next month and want to know which documents a Malaysian bank usually asks for.", campus, fingerprint],
+    ));
+    const created = await askAnonymous("How do I open a bank account after arrival?");
+    const anonymous = await db.query("select id,author_id,anonymous,moderation_status,"
+      + "expires_at between now()+interval '23 hours' and now()+interval '25 hours' as one_day from public.questions where slug=$1",
+      [created.rows[0].slug]);
+    expect(anonymous.rows).toEqual([{
+      id: expect.any(String), author_id: null, anonymous: true, moderation_status: "approved", one_day: true,
+    }]);
+    const anonymousId = (anonymous.rows[0] as { id: string }).id;
+    expect((await as(null, () => db.query("select id from public.relay_search('bank account',null,null,null,'newest',0)"))).rows)
+      .toEqual([{ id: anonymousId }]);
+    await askAnonymous("Where can a new student open a bank account?");
+    await expect(askAnonymous("Is a student bank account free to open?")).rejects.toThrow(/Rate limit reached/);
+    await expect(as(author, () => db.query("select public.relay_save_answer($1,null,$2,'general_information','{}')",
+      [anonymousId, "The international office can give you a letter for the bank."]))).rejects.toThrow(/anonymous question cannot receive answers/);
+    await db.query("update public.questions set created_at=now()-interval '2 days', expires_at=now()-interval '1 day' where anonymous");
+    expect((await as(null, () => db.query("select id from public.questions where id=$1", [anonymousId]))).rows).toEqual([]);
+    expect((await as(null, () => db.query("select id from public.relay_search('bank account',null,null,null,'newest',0)"))).rows).toEqual([]);
   });
 
   it("publishes a complete editorial collection only once and restricts the welcome controls", async () => {

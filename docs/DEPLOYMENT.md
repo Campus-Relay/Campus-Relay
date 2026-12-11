@@ -21,7 +21,7 @@ Apply the launch migrations to the isolated staging Supabase project before runn
 ## Auth and email
 
 1. In Supabase **Authentication → Sign In / Providers**, enable Email signups and email confirmation. Configure a custom SMTP sender under **Authentication → SMTP Settings** for public registration. Supabase’s built-in sender is limited to team addresses. Verify the sending domain before launch.
-2. Under **Authentication → URL Configuration**, set **Site URL** to the actual HTTPS production origin. In **Redirect URLs**, allow the production origin’s `/auth/confirm**` path and add the corresponding localhost path only for development. Use an explicit URL for staging when needed.
+2. Under **Authentication → URL Configuration**, set **Site URL** to the main website origin, not the `*.vercel.app` deployment host. In **Redirect URLs**, allow the main origin’s `/auth/confirm**` path and add the corresponding localhost path only for development. Supabase silently uses the dashboard **Site URL** when the redirect sent by the app is not in this list, so a missing entry sends confirmation mail to the wrong host. Use an explicit URL for staging when needed.
 3. Under **Authentication → Email Templates → Confirm signup**, set the link to `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`. CampusRelay supplies an allowed redirect URL with a `next` query parameter. Update any resend template using the same confirmation link. Keep email link tracking disabled for this link.
 4. Verify delivery and confirmation using a real address outside the Supabase team. Review the Auth rate limits for the chosen SMTP provider before opening registration.
 
@@ -38,6 +38,7 @@ For Resend, verify a sending domain such as `mail.campusrelay.online` with the e
    - `NEXT_PUBLIC_SUPABASE_URL` is the project URL from the Supabase **Connect** dialog.
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the publishable key. With an older Supabase project, use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead.
    - `NEXT_PUBLIC_SITE_URL` is the actual canonical origin, for example the production domain assigned by Vercel. Keep it identical to the Supabase Site URL, without a trailing slash.
+   - `SITE_URL` is optional and server-only. Set it to the main website origin to force every auth email redirect to that host. CampusRelay already treats a `*.vercel.app` value as a deployment host and prefers the host of the request when the configured value is a Vercel URL.
 3. Deploy or redeploy after configuring those variables. Vercel builds public variables into the application, so use a new deployment when they change.
 
 CampusRelay uses no paid AI API or service-role key. SMTP credentials belong in Supabase, and Vercel and GitHub authentication should use the dashboard or CLI sign-in. Never commit `.env.local`.

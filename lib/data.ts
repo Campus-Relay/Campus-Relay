@@ -7,6 +7,7 @@ export type Question = {
   id: string; slug: string; title: string; body: string; status: Status; author_id: string | null;
   primary_topic: string; university_id: string | null; answer_count: number; helpful_count: number;
   accepted_answer_id: string | null; created_at: string; updated_at: string; editorial: boolean;
+  anonymous: boolean; expires_at: string | null;
 };
 export type Profile = { id: string; username: string; display_name: string; bio: string; university_id: string | null; profile_badges?: { badge: string }[] };
 export type Answer = {
@@ -17,7 +18,7 @@ export type University = { id: string | null; slug: string; name: string; locati
 export type Filters = { query?: string; topic?: string; university?: string | null; status?: Status; sort?: string; page?: number };
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export const questionFields = "id,slug,title,body,status,author_id,primary_topic,university_id,answer_count,helpful_count,accepted_answer_id,created_at,updated_at,editorial";
+export const questionFields = "id,slug,title,body,status,author_id,primary_topic,university_id,answer_count,helpful_count,accepted_answer_id,created_at,updated_at,editorial,anonymous,expires_at";
 export const answerFields = "id,question_id,body,author_id,created_at,updated_at,answer_type,helpful_count,editorial";
 
 export const directory = cache(async (): Promise<University[]> => {
@@ -68,7 +69,8 @@ export const ownProfile = cache(async () => {
 export async function getQuestion(slug: string) {
   const db = await database();
   if (!db || slug.length > 105) return null;
-  const { data, error } = await db.from("questions").select(questionFields).eq("slug", slug).eq("moderation_status", "approved").is("hidden_at", null).is("deleted_at", null).maybeSingle();
+  const { data, error } = await db.from("questions").select(questionFields).eq("slug", slug).eq("moderation_status", "approved")
+    .is("hidden_at", null).is("deleted_at", null).or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).maybeSingle();
   if (error) throw new Error("Could not load the question");
   return data as Question | null;
 }
