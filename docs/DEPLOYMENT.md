@@ -73,3 +73,9 @@ on conflict (user_id) do update set role=excluded.role;
 ## Launch starter discussions
 
 Use **Admin → Overview → Publish missing starters** to publish the reviewed editorial collection. The collection contains 24 answered threads and four open prompts. The database records the publishing admin and leaves existing threads and moderation decisions in place on subsequent runs. **Admin → Overview** also provides controls for the welcome note visible to signed-in members.
+
+## AI moderation and Guide matching
+
+Apply the migrations through `202612110010` before deploying this version. Set `DEEPSEEK_API_KEY` and either `SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY` as server-only Vercel variables. Redeploy after updating the variables. Moderation uses the current `deepseek-flash` endpoint and retains items for human review when the provider cannot decide. Guide selection falls back to deterministic scoring when the provider is unavailable.
+
+Use **Admin → Overview → Check AI health** to confirm that the deployed provider and Supabase RPCs are reachable. **Recheck with AI** in the pending queue checks a single saved submission. Guide emails require `RESEND_API_KEY` and a verified sender. The scheduled reminder endpoint uses `CRON_SECRET`. [DeepSeek API model documentation](https://api-docs.deepseek.com/)

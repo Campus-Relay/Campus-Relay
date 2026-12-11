@@ -17,18 +17,21 @@ export async function GET() {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
-  const ai = await diagnoseAI();
   const adminDb = serviceDatabase();
   const database: { configured: boolean; reachable: boolean; error?: string } = {
     configured: Boolean(adminDb),
     reachable: false,
-    error: adminDb ? undefined : "SUPABASE_SERVICE_ROLE_KEY is not set in this deployment.",
+    error: adminDb ? undefined : "Set SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY in this deployment.",
   };
-  if (adminDb) {
-    const probe = await adminDb.rpc("relay_system_pending_followups");
-    database.reachable = !probe.error;
-    if (probe.error) database.error = `${probe.error.code ?? "error"}: ${probe.error.message}`;
-  }
+  const sentinel = "00000000-0000-0000-0000-000000000000";
+  const [ai, moderation, matching] = await Promise.all([
+    diagnoseAI(),
+    adminDb?.rpc("relay_system_apply_verdict", { target: sentinel, item: "health", decision: "approved", reason_value: "Health probe", content: {} }),
+    adminDb?.rpc("relay_system_match_candidates", { target: sentinel, max_slots: 0, allow_escalation: false }),
+  ]);
+  const dbError = moderation?.error ?? matching?.error;
+  database.reachable = Boolean(adminDb && !dbError);
+  if (dbError) database.error = `${dbError.code || "error"}: Check migration 202612110010 and the privileged key.`;
 
   return NextResponse.json({
     ai,
@@ -38,5 +41,5 @@ export async function GET() {
       environment: process.env.VERCEL_ENV ?? null,
       node: process.version,
     },
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

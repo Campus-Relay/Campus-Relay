@@ -23,8 +23,10 @@ test("the public directory and official resources are browsable", async ({ page 
   await expect(page.getByRole("link", { name: /Student visa portal/ })).toHaveAttribute("href", /visa\.educationmalaysia\.gov\.my/);
 });
 
-test("visitors are sent to sign-in when they try to post", async ({ page }) => {
+test("visitors can ask anonymously and still reach sign-in", async ({ page }) => {
   await page.goto("/ask");
+  await expect(page.getByRole("button", { name: "Post anonymous question" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "log in", exact: true }).click();
   await expect(page).toHaveURL(/auth\?next=%2Fask/);
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });

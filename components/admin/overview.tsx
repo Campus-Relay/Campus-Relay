@@ -24,6 +24,11 @@ export async function AdminOverview({ db }: { db: AdminDb }) {
       <Link className="card admin-overview-stat" href={href} key={key}><strong>{Number(overview.data[key]).toLocaleString("en")}</strong><span>{label}</span></Link>
     )}</div>
     <article className="card admin-entry">
+      <h2>Moderation and matching</h2>
+      <p className="muted">Check the moderation provider and database connection, or review submissions waiting for a decision.</p>
+      <div className="row-actions"><a href="/api/health/ai" className="text-link">Check AI health</a><Link href="/admin?kind=question" className="text-link">Open moderation queue</Link></div>
+    </article>
+    <article className="card admin-entry">
       <h2>Founder welcome</h2>
       <p className="muted">Members see this note in their dashboard and notifications after signing in.</p>
       <ActionForm action={saveFounderNote} submit="Save welcome message">

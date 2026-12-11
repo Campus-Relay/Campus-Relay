@@ -24,7 +24,7 @@ export function QuestionComposer({ universities, topics, anonymous = false }: {
     }, 420);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [title]);
-  return <ActionForm action={anonymous ? askAnonymousQuestion : askQuestion} submit={anonymous ? "Post anonymous question" : "Post question"}>
+  return <ActionForm action={anonymous ? askAnonymousQuestion : askQuestion} submit={anonymous ? "Post anonymous question" : "Post question"} pendingLabel="Checking your question…">
     <label className="field">Title<input name="title" required minLength={12} maxLength={150} value={title} onChange={(event) => { setSuggestions([]); setTitle(event.target.value); }} placeholder="What do you want to know?" /></label>
     {suggestions.length > 0 && <div className="notice stack" aria-live="polite"><strong>Similar questions</strong>{suggestions.map((item) => <Link href={"/q/" + item.slug} key={item.slug} target="_blank" rel="noopener noreferrer">{item.title}</Link>)}</div>}
     <label className="field">Description<textarea name="body" required minLength={30} maxLength={5000} rows={7} placeholder="Add enough context for someone to help." /></label>
@@ -34,7 +34,6 @@ export function QuestionComposer({ universities, topics, anonymous = false }: {
     </div>
     <fieldset><legend>Additional topics (up to 4)</legend><div className="checkbox-grid">{topics.map((item) => <label className="checkbox" key={item.slug}><input type="checkbox" name="extra" value={item.slug} />{item.name}</label>)}</div></fieldset>
     <label className="field">Answer language (optional)<input name="language" maxLength={20} placeholder="English" /></label>
-    {anonymous && <p className="notice">No account is needed. Your question is anonymous, and it will be deleted 1 day after you post it.</p>}
-    <p className="notice">Questions are public. Leave out passport details, personal contact information and application reference numbers.</p>
+    <p className="notice">Approved questions are public. Leave out passport details, personal contact information and application reference numbers.</p>
   </ActionForm>;
 }

@@ -161,6 +161,7 @@
 [data-theme="dark"] .kanban-all { background: #ffffff14; }
 [data-theme="dark"] .kanban-all:hover { background: #ffffff26; }
 [data-theme="dark"] .kanban-count { background: #ffffff12; }
+[data-theme="dark"] .board-live-status { color: #a9c6b3; }
 [data-theme="dark"] .kanban-lane .kanban-card:hover { border-color: #3a5545; box-shadow: 0 7px 15px #00000040; }
 [data-theme="dark"] .kanban-lane .kanban-card { box-shadow: none; }
 

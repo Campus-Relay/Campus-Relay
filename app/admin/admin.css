@@ -24,4 +24,5 @@
 .admin-overview-stat strong { font-size: 24px; line-height: 1.1; }
 .admin-overview-stat span { font-size: 12px; }
 .admin-overview-stat:hover { background: #f0f6eb; }
+.admin-retry { margin-top: 10px; }
 @media (max-width: 550px) { .admin-account-actions { grid-template-columns: 1fr; } }

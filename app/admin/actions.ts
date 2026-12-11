@@ -4,13 +4,40 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/access";
 import { badgeLabels } from "@/lib/badges";
-import { notifyExistingQuestionMatchesByEmail } from "@/lib/moderation-pipeline";
+import { notifyExistingQuestionMatchesByEmail, processSubmittedAnswer, processSubmittedComment, processSubmittedQuestion } from "@/lib/moderation-pipeline";
 import starterDiscussions from "@/content/starter-discussions.json";
 
 type State = { error?: string; success?: string };
 const reason = z.string().trim().min(5).max(2000);
 const id = z.uuid();
 const field = (form: FormData, key: string) => String(form.get(key) ?? "");
+export async function retryModeration(item: "question" | "answer" | "comment", target: string): Promise<State> {
+  const { db } = await requireAdmin();
+  if (!id.safeParse(target).success) return { error: "Invalid submission." };
+  if (item === "question") {
+    const { data } = await db.from("questions").select("slug,title,body,primary_topic").eq("id", target).eq("moderation_status", "pending").maybeSingle();
+    return saveRetriedDecision(data && await processSubmittedQuestion({ ...data, topic: data.primary_topic }));
+  }
+  if (item === "answer") {
+    const [answer, sources] = await Promise.all([
+      db.from("answers").select("id,body,answer_type").eq("id", target).eq("moderation_status", "pending").maybeSingle(),
+      db.from("answer_sources").select("url").eq("answer_id", target),
+    ]);
+    if (sources.error) return { error: "Couldn’t read the answer’s sources." };
+    return saveRetriedDecision(answer.data && await processSubmittedAnswer({
+      id: target, body: answer.data.body, answerType: answer.data.answer_type, sources: sources.data.map(({ url }) => url),
+    }));
+  }
+  if (item !== "comment") return { error: "Invalid submission." };
+  const { data } = await db.from("comments").select("body").eq("id", target).eq("moderation_status", "pending").maybeSingle();
+  return saveRetriedDecision(data && await processSubmittedComment({ id: target, body: data.body }));
+}
+
+function saveRetriedDecision(result: { status: string } | null): State {
+  if (!result) return { error: "This submission is no longer available for review." };
+  if (result.status === "pending") return { success: "Still in the review queue. Check AI health or make a manual decision." };
+  return finish(null, result.status === "approved" ? "AI check approved this submission." : "AI check rejected this submission.");
+}
 export async function publishStarterDiscussions(): Promise<State> {
   const { db } = await requireAdmin();
   const { data, error } = await db.rpc("relay_admin_publish_starters", { entries: starterDiscussions });

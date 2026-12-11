@@ -200,6 +200,7 @@ a.thread-count:hover { text-decoration: underline; }
 .board-live,.board-live-status { display: inline-flex; align-items: center; gap: 7px; }
 .board-live-status { color: #365e47; font-size: 12px; font-weight: 650; }
 .board-live-status > span { width: 7px; height: 7px; border-radius: 50%; background: #398550; flex: none; }
+.board-live-status[data-connected="false"] > span { background: #a88443; }
 .profile-badge { background: #e8f3e0; color: #27573d; }
 .library-heading { margin-bottom: 2px; font-size: 22px; font-weight: 715; color: var(--forest); }
 .library-article summary { font-weight: 690; color: var(--forest); }

@@ -1,7 +1,7 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
-import { useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { backendConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 
@@ -10,8 +10,15 @@ import { backendConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/conf
  * The board version counter is bumped by the database on every approval, edit,
  * hide and anonymous post, so one subscription covers the whole site.
  */
-export function SiteLive() {
+const LiveStatus = createContext(false);
+
+export function useLiveConnection() {
+  return useContext(LiveStatus);
+}
+
+export function SiteLive({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const [connected, setConnected] = useState(false);
   useEffect(() => {
     if (!backendConfigured) return;
     const db = createBrowserClient(supabaseUrl!, supabaseKey!);
@@ -53,7 +60,11 @@ export function SiteLive() {
         { event: "UPDATE", schema: "public", table: "questions", filter: "moderation_status=eq.approved" },
         refresh,
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        setConnected(status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") void checkVersion();
+      });
 
     void checkVersion();
     const watchdog = window.setInterval(checkVersion, 10000);
@@ -66,5 +77,5 @@ export function SiteLive() {
       void db.removeChannel(channel);
     };
   }, [router]);
-  return null;
+  return <LiveStatus.Provider value={connected}>{children}</LiveStatus.Provider>;
 }

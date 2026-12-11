@@ -169,12 +169,14 @@ export async function askAnonymousQuestion(_: ActionState, form: FormData): Prom
     title: data.title,
     body: data.body,
     topic: data.topic,
-    isAnonymous: true,
   });
   revalidatePath("/");
   revalidatePath("/board");
   if (moderation.status === "rejected") {
     return { error: "Your question was not published automatically. Please remove any spam or sensitive personal details and check our guidelines." };
+  }
+  if (moderation.status === "pending") {
+    return { success: "Question submitted for review. It will appear on the board if approved." };
   }
   redirect("/q/" + slug + "?posted=anonymous");
 }

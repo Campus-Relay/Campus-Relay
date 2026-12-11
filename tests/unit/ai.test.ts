@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   aiConfigured,
+  diagnoseAI,
   moderateWithAI,
   rankGuides,
   selectGuidesWithAI,
@@ -41,6 +42,46 @@ const sampleCandidates: CandidateGuide[] = [
 ];
 
 describe("AI moderation and matching fallbacks", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("shares the supported model and JSON settings between moderation and the health probe", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "test-only");
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      choices: [{ message: { content: '{"decision":"approved","confidence":0.94,"reason":"Helpful student response"}' } }],
+    }));
+    vi.stubGlobal("fetch", request);
+    await expect(moderateWithAI({ item: "comment", body: "This helped me prepare for campus." })).resolves.toMatchObject({ decision: "approved" });
+    await expect(diagnoseAI()).resolves.toMatchObject({ ok: true, model: "deepseek-flash" });
+    expect(request).toHaveBeenCalledTimes(2);
+    for (const [, init] of request.mock.calls) {
+      expect(JSON.parse(String(init.body))).toMatchObject({
+        model: "deepseek-flash", thinking: { type: "disabled" }, response_format: { type: "json_object" },
+      });
+    }
+  });
+
+  it("holds a low-confidence verdict and ranks Guides locally during a provider outage", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "test-only");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const request = vi.fn().mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: '{"decision":"approved","confidence":0.5,"reason":"Needs more context"}' } }],
+    })).mockResolvedValueOnce(new Response("private provider detail", { status: 402 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", request);
+    await expect(moderateWithAI({ item: "comment", body: "Some context about student housing." })).resolves.toMatchObject({ decision: "pending" });
+    const health = await diagnoseAI();
+    expect(health).toMatchObject({ ok: false, status: 402, error: "The DeepSeek account has insufficient balance." });
+    const match = await selectGuidesWithAI({
+      question: { title: "Housing options at INTI", body: "Looking for a room", primary_topic: "housing", university_name: "INTI", language: null },
+      candidates: sampleCandidates,
+      slots: 1,
+    });
+    expect(match.selectedIds).toEqual([sampleCandidates[0].user_id]);
+  });
   it("reports unconfigured AI cleanly and returns null from moderateWithAI without API key", async () => {
     const previous = process.env.DEEPSEEK_API_KEY;
     delete process.env.DEEPSEEK_API_KEY;

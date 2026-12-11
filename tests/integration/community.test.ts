@@ -239,9 +239,11 @@ describe("real SQL migration, data integrity and RLS", () => {
       + "expires_at between now()+interval '23 hours' and now()+interval '25 hours' as one_day from public.questions where slug=$1",
       [created.rows[0].slug]);
     expect(anonymous.rows).toEqual([{
-      id: expect.any(String), author_id: null, anonymous: true, moderation_status: "approved", one_day: true,
+      id: expect.any(String), author_id: null, anonymous: true, moderation_status: "pending", one_day: true,
     }]);
     const anonymousId = (anonymous.rows[0] as { id: string }).id;
+    expect((await as(null, () => db.query("select id from public.relay_search('bank account',null,null,null,'newest',0)"))).rows).toEqual([]);
+    await decide(anonymousId, "question");
     expect((await as(null, () => db.query("select id from public.relay_search('bank account',null,null,null,'newest',0)"))).rows)
       .toEqual([{ id: anonymousId }]);
     await askAnonymous("Where can a new student open a bank account?");
@@ -286,6 +288,8 @@ describe("real SQL migration, data integrity and RLS", () => {
     await db.query("insert into auth.users (id,email_confirmed_at,email) values ($1,now(),'fresh-guide@example.test')", [freshGuide]);
     await signup(freshGuide, "guide_three");
     await db.query("insert into public.user_roles values ($1,'guide')", [freshGuide]);
+    await db.query("update public.profiles set university_id=null where id=$1", [freshGuide]);
+    await db.query("update public.user_preferences set active_at=now()-interval '8 days',language=null where user_id=$1", [freshGuide]);
 
     const aiQuestion = await ask("How early should I apply for campus housing before intake?");
     await expect(as(null, () => db.query(
@@ -355,5 +359,19 @@ describe("real SQL migration, data integrity and RLS", () => {
       [aiQuestion, freshGuide],
     );
     expect(reminded.rows).toEqual([{ user_id: freshGuide }]);
+  });
+
+  it("applies an AI verdict only to the text that was actually reviewed", async () => {
+    const target = await ask("Can an edited question inherit an old verdict?");
+    const original = (await db.query<{ title: string; body: string }>("select title,body from public.questions where id=$1", [target])).rows[0];
+    const revise = "I revised the question while the moderation provider was checking it.";
+    await as(author, () => db.query("select public.relay_edit_question($1,$2,$3)", [target, original.title, revise]));
+    const apply = (content: object) => db.query(
+      "select public.relay_system_apply_verdict($1,'question','approved','Reviewed by the moderation provider',$2::jsonb) as applied",
+      [target, JSON.stringify(content)],
+    );
+    await expect(as(author, () => apply(original))).rejects.toThrow(/permission denied/);
+    expect((await apply(original)).rows).toEqual([{ applied: false }]);
+    expect((await apply({ ...original, body: revise })).rows).toEqual([{ applied: true }]);
   });
 });

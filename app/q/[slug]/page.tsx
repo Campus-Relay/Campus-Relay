@@ -108,13 +108,13 @@ export default async function QuestionPage({ params, searchParams }: Props) {
 
   return <div className="discussion">
     <Link className="back-link" href="/board"><ArrowLeft size={16} /> Back to discussions</Link>
-    {one(search.posted) === "approved" && <p className="notice" role="status">Your question is live on the board and matched with campus Guides.</p>}
+    {one(search.posted) === "approved" && <p className="notice" role="status">Your question is live on the board. We’ll notify available Guides with relevant experience when there’s a match.</p>}
     <article className="card thread-post">
       <div className="question-tags"><StatusPill status={question.status} />{topic && <Link className="badge" href={"/board?topic=" + topic.slug}>{topic.name}</Link>}{campus && <Link className="badge" href={"/universities/" + campus.slug}>{campus.name}</Link>}</div>
       <h1>{question.title}</h1>
       <Byline profile={profiles.get(question.author_id ?? "")} posted={question.created_at} editorial={question.editorial} anonymous={question.anonymous} />
       <p className="question-body">{question.body}</p>
-      {question.anonymous && <p className="notice" role="status">This anonymous question is public and CampusRelay deletes it {question.expires_at ? "on " + dateLabel(question.expires_at) : "1 day after posting"}. Answers and comments posted here are deleted with it.{!member && <> <Link className="text-link" href={signIn}>Log in</Link> to answer.</>}</p>}
+      {question.anonymous && <p className="notice">This anonymous discussion expires one day after submission. The question, answers and comments all leave the public board together.{!member && <> <Link className="text-link" href={signIn}>Log in</Link> to answer.</>}</p>}
       {question.primary_topic === "visas" && <p className="notice">For current immigration requirements, check <Link href="/resources">official sources</Link>. Community experiences vary.</p>}
       <div className="thread-actions">
         {member && !author ? <ActionForm action={questionAction.bind(null, { ...target, type: "vote", enabled: !myQuestionVote?.data })} submit={<><ThumbsUp size={15} /> Helpful · {question.helpful_count}</>} pressed={!!myQuestionVote?.data} compact /> : <span className="thread-count"><ThumbsUp size={15} />{question.helpful_count} helpful</span>}

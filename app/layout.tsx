@@ -25,8 +25,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}" }} /></head><body>
     <a className="skip-link" href="#main">Skip to content</a>
     <Navigation username={profile?.display_name ?? (member ? "My account" : null)} moderator={Boolean(moderator)} />
-    <SiteLive />
-    <div className="site-body"><main id="main" className="main-content">{children}</main>
+    <SiteLive><div className="site-body"><main id="main" className="main-content">{children}</main>
       <footer className="footer">
         <div className="footer-brand">
           <span>© {new Date().getFullYear()} CampusRelay</span>
@@ -42,6 +41,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <Link href="/terms">Terms</Link>
         </nav>
       </footer>
-    </div>
+    </div></SiteLive>
   </body></html>;
 }

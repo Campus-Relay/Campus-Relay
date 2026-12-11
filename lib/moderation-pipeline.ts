@@ -1,4 +1,5 @@
-import { aiConfigured, moderateWithAI, rankGuides, selectGuidesWithAI, type CandidateGuide } from "@/lib/ai";
+import { after } from "next/server";
+import { aiConfigured, moderateWithAI, selectGuidesWithAI, type CandidateGuide } from "@/lib/ai";
 import { topics } from "@/lib/catalog";
 import { sendGuideMatchEmail } from "@/lib/email";
 import { serviceDatabase } from "@/lib/supabase/service";
@@ -54,6 +55,7 @@ export async function matchAndNotifyGuides(
   });
 
   const payload = data as MatchPayload | null;
+  if (error) warnOnce(`Guide candidate lookup failed (${error.code || "database"}).`);
   if (error || !payload || !payload.question || !payload.slots || !payload.candidates?.length) {
     return { notified: 0, emailsSent: 0 };
   }
@@ -61,7 +63,7 @@ export async function matchAndNotifyGuides(
   // Rank in the app too, so a slow or unavailable AI call still picks the best fit.
   const { selectedIds, reason } = await selectGuidesWithAI({
     question: payload.question,
-    candidates: rankGuides(payload.question, payload.candidates),
+    candidates: payload.candidates,
     slots: payload.slots,
   });
   if (!selectedIds.length) return { notified: 0, emailsSent: 0 };
@@ -73,6 +75,7 @@ export async function matchAndNotifyGuides(
     allow_escalation: allowEscalation,
   });
   if (notifiedResult.error || !Array.isArray(notifiedResult.data)) {
+    if (notifiedResult.error) warnOnce(`Guide notification failed (${notifiedResult.error.code || "database"}).`);
     return { notified: 0, emailsSent: 0 };
   }
 
@@ -158,12 +161,11 @@ export async function processSubmittedQuestion(input: {
   title: string;
   body: string;
   topic: string;
-  isAnonymous?: boolean;
 }): Promise<{ status: "approved" | "rejected" | "pending"; reason?: string }> {
   const adminDb = serviceDatabase();
   warnIfUnavailable(adminDb);
   if (!adminDb || !aiConfigured()) {
-    return { status: input.isAnonymous ? "approved" : "pending" };
+    return { status: "pending" };
   }
 
   const { data: question } = await adminDb
@@ -171,7 +173,7 @@ export async function processSubmittedQuestion(input: {
     .select("id")
     .eq("slug", input.slug)
     .maybeSingle();
-  if (!question?.id) return { status: input.isAnonymous ? "approved" : "pending" };
+  if (!question?.id) return { status: "pending" };
 
   const verdict = await moderateWithAI({
     item: "question",
@@ -181,32 +183,26 @@ export async function processSubmittedQuestion(input: {
   });
 
   if (!verdict || verdict.decision === "pending") {
-    if (input.isAnonymous) {
-      await matchAndNotifyGuides(question.id);
-      return { status: "approved" };
-    }
     return { status: "pending" };
   }
 
-  if (input.isAnonymous && verdict.decision === "approved") {
-    await matchAndNotifyGuides(question.id);
-    return { status: "approved", reason: verdict.reason };
-  }
-
-  const applied = await adminDb.rpc("relay_system_moderate", {
+  const applied = await adminDb.rpc("relay_system_apply_verdict", {
     target: question.id,
     item: "question",
     decision: verdict.decision,
     reason_value: `[AI Auto-Moderation] ${verdict.reason}`,
-    skip_match: true,
+    content: { title: input.title.trim(), body: input.body.trim() },
   });
 
   if (applied.error || !applied.data) {
-    return { status: input.isAnonymous ? "approved" : "pending" };
+    if (applied.error) warnOnce(`Question moderation write failed (${applied.error.code || "database"}).`);
+    return { status: "pending" };
   }
 
   if (verdict.decision === "approved") {
-    await matchAndNotifyGuides(question.id);
+    after(async () => {
+      await matchAndNotifyGuides(question.id);
+    });
   }
 
   return { status: verdict.decision, reason: verdict.reason };
@@ -235,14 +231,15 @@ export async function processSubmittedAnswer(input: {
     return { status: "pending" };
   }
 
-  const applied = await adminDb.rpc("relay_system_moderate", {
+  const applied = await adminDb.rpc("relay_system_apply_verdict", {
     target: input.id,
     item: "answer",
     decision: verdict.decision,
     reason_value: `[AI Auto-Moderation] ${verdict.reason}`,
-    skip_match: false,
+    content: { body: input.body.trim(), answer_type: input.answerType, sources: input.sources },
   });
 
+  if (applied.error) warnOnce(`Answer moderation write failed (${applied.error.code || "database"}).`);
   if (applied.error || !applied.data) return { status: "pending" };
   return { status: verdict.decision, reason: verdict.reason };
 }
@@ -264,14 +261,15 @@ export async function processSubmittedComment(input: {
     return { status: "pending" };
   }
 
-  const applied = await adminDb.rpc("relay_system_moderate", {
+  const applied = await adminDb.rpc("relay_system_apply_verdict", {
     target: input.id,
     item: "comment",
     decision: verdict.decision,
     reason_value: `[AI Auto-Moderation] ${verdict.reason}`,
-    skip_match: false,
+    content: { body: input.body.trim() },
   });
 
+  if (applied.error) warnOnce(`Comment moderation write failed (${applied.error.code || "database"}).`);
   if (applied.error || !applied.data) return { status: "pending" };
   return { status: verdict.decision, reason: verdict.reason };
 }

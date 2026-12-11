@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { reviewContent } from "@/app/admin/actions";
+import { retryModeration, reviewContent } from "@/app/admin/actions";
 import { ActionForm } from "@/components/action-form";
 import { Empty } from "@/components/shared";
 import { one, readPage } from "@/lib/data";
@@ -55,6 +55,7 @@ export async function ModerationQueue({ db, params }: { db: AdminDb; params: Adm
               <label className="field">Audit reason<input name="reason" placeholder="Reason for your decision" required minLength={5} maxLength={2000} /></label></div>
           </ActionForm>
         </details>
+        {state === "pending" && <div className="admin-retry"><ActionForm action={retryModeration.bind(null, type.id, entry.id)} submit="Recheck with AI" pendingLabel="Checking submission…" variant="outline" /></div>}
       </article>;
     })}
     <div className="pagination">{page > 0 && <Link className="text-link" href={href(type.id,state,page - 1)}>Previous page</Link>}{entries.length > 15 && <Link className="text-link" href={href(type.id,state,page + 1)}>Next page</Link>}</div>

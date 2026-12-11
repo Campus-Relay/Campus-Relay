@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const deepseekUrl = "https://api.deepseek.com/chat/completions";
-const deepseekModel = "deepseek-chat";
+const deepseekModel = "deepseek-flash";
 
 const moderationSchema = z.object({
   decision: z.enum(["approved", "rejected", "pending"]),
@@ -10,7 +10,7 @@ const moderationSchema = z.object({
 });
 
 const guideMatchSchema = z.object({
-  selected_ids: z.array(z.string().uuid()).max(5),
+  selected_ids: z.array(z.string()).max(10),
   reason: z.string().trim().min(5).max(240),
 });
 
@@ -97,14 +97,16 @@ function warnAI(message: string) {
   console.warn(message);
 }
 
+type DeepSeekResult<T> = { ok: true; data: T } | { ok: false; status?: number; error: string };
+
 async function callDeepSeekJson<T>(
   systemPrompt: string,
   userPrompt: string,
   schema: z.ZodType<T>,
   timeoutMs = 7000,
-): Promise<T | null> {
+): Promise<DeepSeekResult<T>> {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { ok: false, error: "DEEPSEEK_API_KEY is missing." };
 
   try {
     const response = await fetch(deepseekUrl, {
@@ -115,8 +117,9 @@ async function callDeepSeekJson<T>(
       },
       body: JSON.stringify({
         model: deepseekModel,
+        thinking: { type: "disabled" },
         temperature: 0.1,
-        max_tokens: 350,
+        max_tokens: 450,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
@@ -126,25 +129,27 @@ async function callDeepSeekJson<T>(
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
-      warnAI(`DeepSeek request failed: HTTP ${response.status}. Check DEEPSEEK_API_KEY and your DeepSeek balance.`);
-      return null;
+      const hints: Record<number, string> = {
+        401: "DeepSeek rejected the API key.",
+        402: "The DeepSeek account has insufficient balance.",
+        429: "DeepSeek rate limited the request.",
+      };
+      return { ok: false, status: response.status, error: hints[response.status] ?? "DeepSeek rejected or could not complete the request." };
     }
     const payload = (await response.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const raw = payload.choices?.[0]?.message?.content;
-    if (!raw) {
-      warnAI("DeepSeek returned an empty message.");
-      return null;
-    }
+    if (!raw?.trim()) return { ok: false, status: response.status, error: "DeepSeek returned an empty message." };
     // Some providers wrap JSON in a markdown fence even when a JSON object is requested.
     const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
     const parsed = schema.safeParse(safeJson(cleaned));
-    if (!parsed.success) warnAI(`DeepSeek returned an unusable reply: ${cleaned.slice(0, 200)}`);
-    return parsed.success ? parsed.data : null;
+    return parsed.success
+      ? { ok: true, data: parsed.data }
+      : { ok: false, status: response.status, error: "DeepSeek returned an invalid JSON result." };
   } catch (error) {
-    warnAI(`DeepSeek request failed: ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown error"}.`);
-    return null;
+    const timeout = error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name);
+    return { ok: false, error: timeout ? "DeepSeek timed out." : "Could not reach DeepSeek or read its response." };
   }
 }
 
@@ -158,61 +163,14 @@ function safeJson(text: string): unknown {
 
 /** Reports in plain data why automated moderation may not run, for the admin health check. */
 export async function diagnoseAI(timeoutMs = 12000) {
-  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
-  if (!apiKey) {
-    return { configured: false, ok: false as const, error: "DEEPSEEK_API_KEY is not set in this deployment." };
-  }
+  const configured = aiConfigured();
   const started = Date.now();
-  try {
-    const response = await fetch(deepseekUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: deepseekModel,
-        temperature: 0.1,
-        max_tokens: 120,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: MODERATION_SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: "Item type: comment\n<submission>\nBody: Thanks, this helped me with my student pass renewal.\n</submission>",
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    const ms = Date.now() - started;
-    if (!response.ok) {
-      return {
-        configured: true,
-        ok: false as const,
-        status: response.status,
-        ms,
-        error: (await response.text()).slice(0, 300),
-      };
-    }
-    const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const raw = payload.choices?.[0]?.message?.content?.trim() ?? "";
-    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
-    const parsed = moderationSchema.safeParse(safeJson(cleaned));
-    return {
-      configured: true,
-      ok: parsed.success,
-      status: response.status,
-      ms,
-      decision: parsed.success ? parsed.data.decision : undefined,
-      reply: parsed.success ? undefined : cleaned.slice(0, 300),
-      error: parsed.success ? undefined : "Reply did not match the moderation format.",
-    };
-  } catch (error) {
-    return {
-      configured: true,
-      ok: false as const,
-      ms: Date.now() - started,
-      error: error instanceof Error ? `${error.name}: ${error.message}` : "Unknown network error.",
-    };
-  }
+  const result = await callDeepSeekJson(MODERATION_SYSTEM_PROMPT,
+    "Item type: comment\n<submission>\nBody: Thanks, this helped me with my student pass renewal.\n</submission>",
+    moderationSchema, timeoutMs);
+  const details = { configured, model: deepseekModel, ms: Date.now() - started };
+  return result.ok ? { ...details, ok: true, decision: result.data.decision }
+    : { ...details, ok: false, status: result.status, error: result.error };
 }
 
 const MODERATION_SYSTEM_PROMPT = `You are the automated community moderator for CampusRelay, a student-to-student Q&A platform for international students studying in Malaysia.
@@ -258,8 +216,12 @@ export async function moderateWithAI(input: {
     .filter(Boolean)
     .join("\n");
 
-  const verdict = await callDeepSeekJson(MODERATION_SYSTEM_PROMPT, userPrompt, moderationSchema);
-  if (!verdict) return null;
+  const result = await callDeepSeekJson(MODERATION_SYSTEM_PROMPT, userPrompt, moderationSchema);
+  if (!result.ok) {
+    if (aiConfigured()) warnAI(`Moderation provider: ${result.error}`);
+    return null;
+  }
+  const verdict = result.data;
 
   // Low-confidence AI verdicts fall back to human moderation rather than guessing.
   if (verdict.decision !== "pending" && verdict.confidence < 0.75) {
@@ -298,8 +260,9 @@ export async function selectGuidesWithAI(input: {
   candidates: CandidateGuide[];
   slots: number;
 }): Promise<{ selectedIds: string[]; reason: string }> {
+  const slots = Math.max(0, input.slots);
   const ranked = rankGuides(input.question, input.candidates);
-  const fallbackIds = ranked.slice(0, input.slots).map((c) => c.user_id);
+  const fallbackIds = ranked.slice(0, slots).map((c) => c.user_id);
   const fallbackReason = input.question.university_name
     ? `Matched with your ${input.question.university_name} and ${input.question.primary_topic} experience.`
     : `Matched with your ${input.question.primary_topic} expertise and fast response record.`;
@@ -344,21 +307,22 @@ export async function selectGuidesWithAI(input: {
     "</candidates>",
   ].join("\n");
 
-  const picked = await callDeepSeekJson(MATCHING_SYSTEM_PROMPT, userPrompt, guideMatchSchema);
-  if (!picked) {
+  const picked = await callDeepSeekJson(MATCHING_SYSTEM_PROMPT, userPrompt, guideMatchSchema, 3500);
+  if (!picked.ok) {
+    warnAI(`Guide selection provider: ${picked.error}`);
     return { selectedIds: fallbackIds, reason: fallbackReason };
   }
 
-  const validUnique = [...new Set(picked.selected_ids.filter((id) => allowed.has(id)))].slice(0, input.slots);
+  const validUnique = [...new Set(picked.data.selected_ids.filter((id) => allowed.has(id)))].slice(0, slots);
   if (validUnique.length === 0) {
     return { selectedIds: fallbackIds, reason: fallbackReason };
   }
 
   // Pad up to slots with top SQL candidates if AI returned fewer than available slots.
   for (const id of fallbackIds) {
-    if (validUnique.length >= input.slots) break;
+    if (validUnique.length >= slots) break;
     if (!validUnique.includes(id)) validUnique.push(id);
   }
 
-  return { selectedIds: validUnique, reason: picked.reason };
+  return { selectedIds: validUnique, reason: fallbackReason };
 }
