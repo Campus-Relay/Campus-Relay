@@ -6,7 +6,7 @@ test.skip(!enabled, "Requires an isolated test Supabase backend with email confi
 async function register(page: Page, label: string, suffix: string, guide: boolean) {
   await page.goto("/auth?mode=register" + (guide ? "&guide=1" : ""));
   await page.getByRole("textbox", { name: "Email" }).fill("campusrelay_" + label + "_" + suffix + "@example.com");
-  await page.getByLabel("Password").fill("CampusRelay-test_" + suffix + "-2026");
+  await page.getByLabel("Password", { exact: true }).fill("CampusRelay-test_" + suffix + "-2026");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Make yourself at home" })).toBeVisible();
   await page.getByLabel("Display name").fill(label === "guide" ? "Browser Guide" : "Browser Student");
