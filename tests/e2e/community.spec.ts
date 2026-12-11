@@ -65,7 +65,7 @@ for (const width of [1440, 375]) {
       await admin.goto("/admin?tab=users&q=" + guideName);
       const guideCard = admin.locator("article").filter({ hasText: "@" + guideName });
       await guideCard.getByText("Manage account", { exact: true }).click();
-      await guideCard.getByLabel("Role", { exact: true }).selectOption("guide");
+      await guideCard.getByRole("combobox", { name: /^Role/ }).selectOption("guide");
       await guideCard.getByLabel("Audit reason").first().fill("Guide role for staging test.");
       await guideCard.getByRole("button", { name: "Save role" }).click();
       await expect(guideCard.getByRole("status")).toContainText("Account updated");
@@ -77,7 +77,7 @@ for (const width of [1440, 375]) {
       const title = "How can I find student housing near campus " + suffix + "?";
       await author.getByLabel("Title", { exact: true }).fill(title);
       await author.getByLabel("Description").fill("I am coming to Malaysia and would like suggestions from students who have lived near campus.");
-      await author.getByLabel("Topic", { exact: true }).selectOption("housing");
+      await author.getByRole("combobox", { name: /^Topic/ }).selectOption("housing");
       await author.getByLabel("University (optional)").selectOption({ label: "INTI International University" });
       await author.getByRole("button", { name: "Post question" }).click();
       await expect(author.getByText(/pending review/)).toBeVisible();
@@ -88,7 +88,7 @@ for (const width of [1440, 375]) {
       expect(await viewer.evaluate(() => document.body.dataset.launchFixture)).toBe("present");
 
       await guide.goto("/notifications");
-      await guide.getByRole("link", { name: title }).click({ timeout: 10000 });
+      await guide.getByRole("link", { name: title }).click();
       const thread = guide.url();
       const answer = "The student services office can help you learn about campus housing and rental options.";
       await guide.getByText("Write an answer", { exact: true }).click();
@@ -103,6 +103,7 @@ for (const width of [1440, 375]) {
       await author.getByRole("button", { name: "Helpful · 0" }).click();
       await expect(author.getByRole("button", { name: "Helpful · 1" })).toHaveAttribute("aria-pressed", "true");
       await author.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(author.getByRole("button", { name: "Saved", exact: true })).toHaveAttribute("aria-pressed", "true");
       await author.goto("/saved");
       await expect(author.getByRole("link", { name: title })).toBeVisible();
       await guide.goto("/admin");
