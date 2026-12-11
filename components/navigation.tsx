@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, Bell, BookOpen, Bookmark, GraduationCap, Home, LayoutDashboard, LibraryBig, Menu, MessageSquare, Plus, Search, Settings, ShieldCheck, Trophy } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const navigation = [
   { href: "/", label: "Home", icon: Home }, { href: "/board", label: "Question board", icon: MessageSquare },
@@ -42,6 +43,7 @@ export function Navigation({ username, moderator }: { username: string | null; m
       <div className="mobile-brand"><Brand /></div>
       <form action="/board" className="top-search"><Search size={17} /><input type="search" name="q" aria-label="Search the community" placeholder="Search questions, topics, and more" /></form>
       <div className="top-actions">
+        <ThemeToggle />
         {username ? <Link className="top-signin" href="/dashboard">{username}</Link> : <Link className="top-signin" href="/auth">Log in</Link>}
         <Link className={buttonVariants({ size: "sm" }) + " top-ask"} href="/ask"><Plus size={17} /> Ask a question</Link>
         <details className="mobile-menu" key={pathname}><summary aria-label="More navigation"><Menu size={23} /></summary><nav aria-label="More navigation">{items(navigation)}{username && items(personal)}{!username && <Link className="nav-link" href="/auth">Log in</Link>}</nav></details>

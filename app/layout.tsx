@@ -3,6 +3,7 @@ import Link from "next/link";
 import "@fontsource-variable/geist";
 import "./globals.css";
 import "./experience.css";
+import "./theme.css";
 import { Navigation } from "@/components/navigation";
 import { SiteTour } from "@/components/site-tour";
 import { ownProfile } from "@/lib/data";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [profile, member] = await Promise.all([ownProfile(), session()]);
   const { data: moderator } = member ? await member.db.rpc("relay_is_admin") : { data: false };
-  return <html lang="en"><body>
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}" }} /></head><body>
     <a className="skip-link" href="#main">Skip to content</a>
     <Navigation username={profile?.display_name ?? (member ? "My account" : null)} moderator={Boolean(moderator)} />
     <div className="site-body"><main id="main" className="main-content">{children}</main>

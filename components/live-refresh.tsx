@@ -43,7 +43,6 @@ export function LiveRefresh() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "board_updates" }, ({ new: row }) => refreshVersion(row.version))
       .subscribe((status) => {
         setConnected(status === "SUBSCRIBED");
-        if (status === "SUBSCRIBED") refresh();
       });
     void checkVersion();
     const watchdog = window.setInterval(checkVersion, 8000);
