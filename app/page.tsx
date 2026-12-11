@@ -22,7 +22,7 @@ export default async function Home() {
         <div className="hero-actions"><Link className={buttonVariants({ variant: "lime" })} href="/ask"><Plus size={19} /> Ask a question</Link><Link className="hero-secondary" href="/board">Explore the board <ArrowUpRight size={17} /></Link></div>
       </div>
       <div className="hero-visual">
-        <Image src="/images/campus-study.webp" alt="Three students working together at an outdoor campus table" fill preload sizes="(max-width: 565px) 95vw, (max-width: 900px) 46vw, 36vw" />
+        <Image src="/images/campus-walk.webp" alt="Three friends talking as they walk through a sunlit university courtyard in Malaysia" fill preload sizes="(max-width: 565px) 95vw, (max-width: 900px) 46vw, 36vw" />
         <span className="hero-caption"><ArrowDownRight size={18} /> Knowledge that travels.</span>
       </div>
     </section></Reveal>

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { ProfileForm } from "@/components/profile-form";
-import { PageHeading } from "@/components/shared";
+import { AuthPanel } from "@/components/auth-panel";
+import { ProfileSetup } from "@/components/profile-setup";
 import { destination, requireMember } from "@/lib/access";
 import { directory, one, ownProfile, topicDirectory, type SearchParams } from "@/lib/data";
 
@@ -12,5 +12,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Searc
   const profile = await ownProfile();
   if (profile) redirect(next);
   const [universities, topics] = await Promise.all([directory(), topicDirectory()]);
-  return <div className="narrow"><PageHeading title="Make yourself at home" description="Tell us where you are in your student journey and what you want to talk about." /><div className="card panel"><ProfileForm profile={null} preferences={null} expertise={[]} universities={universities} topics={topics} guide={one(params.guide) === "1"} next={next} /></div></div>;
+  return <AuthPanel title="Make yourself at home" description="Make a profile so students know who they’re talking to." tone="profile">
+    <ProfileSetup universities={universities} topics={topics} guide={one(params.guide) === "1"} next={next} />
+  </AuthPanel>;
 }

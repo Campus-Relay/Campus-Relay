@@ -23,6 +23,8 @@ Check the linked project before the push. The seed contains only topics, univers
 3. Under **Authentication → Email Templates → Confirm signup**, set the link to `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`. CampusRelay supplies an allowed redirect URL with a `next` query parameter. Update any resend template using the same confirmation link. Keep email link tracking disabled for this link.
 4. Verify delivery and confirmation using a real address outside the Supabase team. Review the Auth rate limits for the chosen SMTP provider before opening registration.
 
+CampusRelay supports both the default Supabase PKCE callback and the custom token link. The default callback signs the member in when opened in the original signup browser. The custom link uses a confirmation button before consuming the token and can be opened in another browser. If a link was already used, the sign-in page offers a way to continue or resend it.
+
 [Supabase SSR Auth](https://supabase.com/docs/guides/auth/server-side/creating-a-client) · [Supabase SMTP and auth tests](https://supabase.com/docs/guides/auth/testing-auth-flows) · [Redirect configuration](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## GitHub and Vercel

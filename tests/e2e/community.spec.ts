@@ -11,8 +11,12 @@ async function register(page: Page, label: string, suffix: string, guide: boolea
   await expect(page.getByRole("heading", { name: "Make yourself at home" })).toBeVisible();
   await page.getByLabel("Display name").fill(label === "guide" ? "Browser Guide" : "Browser Student");
   await page.getByLabel("Username").fill(label + "_" + suffix);
-  await page.getByLabel("Current or prospective university").selectOption({ label: "INTI International University" });
-  if (guide) await page.getByRole("group", { name: "Topics you can help with" }).getByLabel("Housing").check();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("University (optional)").selectOption({ label: "INTI International University" });
+  if (guide) {
+    await page.getByText("Topics and notifications (optional)", { exact: true }).click();
+    await page.getByRole("group", { name: "Topics you can help with" }).getByLabel("Housing").check();
+  }
   await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(page).toHaveURL(/dashboard/);
 }
@@ -36,6 +40,7 @@ test("two students register, match, post and accept a helpful answer", async ({ 
     await expect(author.getByRole("heading", { name: title })).toBeVisible();
     await guide.goto("/notifications");
     await guide.getByRole("link", { name: title }).click();
+    await guide.getByText("Write an answer", { exact: true }).click();
     await guide.getByLabel("Your answer").fill("The student services office can help you learn about campus housing and rental options.");
     await guide.getByRole("button", { name: "Post answer" }).click();
     await expect(guide.getByRole("heading", { name: "1 answer" })).toBeVisible();

@@ -2,12 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { requireMember, destination } from "@/lib/access";
 import { database } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/supabase/config";
 import { authSchema, profileSchema, questionSchema, answerSchema } from "@/lib/validation";
 import { reportReasons } from "@/lib/catalog";
+import { authPath, pendingEmailCookie } from "@/lib/auth-flow";
 
 type ActionState = { error?: string; success?: string };
 type MutationResult = { error: { code?: string; message: string } | null };
@@ -27,27 +29,39 @@ function result(response: MutationResult, success: string): ActionState {
 }
 
 export async function authenticate(_: ActionState, form: FormData): Promise<ActionState> {
-  const details = authSchema.safeParse({ email: value(form, "email").trim(), password: value(form, "password") });
-  if (!details.success) return { error: "Enter a valid email address and a password of 8–128 characters." };
+  const register = value(form, "mode") === "register";
+  const details = (register ? authSchema : authSchema.extend({ password: z.string().min(1).max(128) }))
+    .safeParse({ email: value(form, "email").trim(), password: value(form, "password") });
+  if (!details.success) return { error: register ? "Enter a valid email address and a password of 8–128 characters." : "Enter your email address and password." };
   const db = await database();
   if (!db) return { error: "Sign-in is currently unavailable." };
   const next = destination(value(form, "next"));
   const guide = value(form, "guide") === "1";
-  if (value(form, "mode") === "register") {
-    const callback = new URL("/auth/confirm", siteUrl);
-    callback.searchParams.set("next", next);
-    if (guide) callback.searchParams.set("guide", "1");
+  const emailCookie = await cookies();
+  const rememberEmail = () => emailCookie.set(pendingEmailCookie, details.data.email, {
+    httpOnly: true, secure: new URL(siteUrl).protocol === "https:", sameSite: "lax", path: "/", maxAge: 60 * 60,
+  });
+  if (register) {
+    const callback = new URL(authPath("/auth/confirm", next, guide, { intent: "signup" }), siteUrl);
     const { data, error } = await db.auth.signUp({
       ...details.data, options: { emailRedirectTo: callback.href },
     });
     if (error) return { error: error.status === 429 ? "Too many attempts. Please try again later." : "Registration is currently unavailable. Please try again." };
-    if (!data.session) return { success: "Check your inbox for a confirmation link. You can sign in after confirming your email." };
+    if (!data.session) {
+      rememberEmail();
+      redirect(authPath("/auth/check-email", next, guide));
+    }
   } else {
     const { error } = await db.auth.signInWithPassword(details.data);
-    if (error) return { error: error.code === "email_not_confirmed" ? "Confirm your email before signing in." : "Sign-in failed. Check your email and password and try again." };
+    if (error?.code === "email_not_confirmed") {
+      rememberEmail();
+      redirect(authPath("/auth/check-email", next, guide, { notice: "unverified" }));
+    }
+    if (error) return { error: error.status === 429 ? "Too many attempts. Please try again in a moment." : "Sign-in failed. Check your email and password and try again." };
   }
+  emailCookie.delete(pendingEmailCookie);
   revalidatePath("/", "layout");
-  redirect(guide ? "/onboarding?guide=1&next=" + encodeURIComponent(next) : next);
+  redirect(authPath("/onboarding", next, guide));
 }
 
 export async function signOut() {

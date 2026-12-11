@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+test.describe("public navigation", () => {
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("campusrelay-tour-v1", "1"));
+});
+
 test("home search opens the public board", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Studying abroad/ })).toBeVisible();
@@ -41,3 +46,38 @@ for (const width of [375, 768, 1024, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+});
+
+test("first-visit tour is skippable, persists, and can be replayed", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 690 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const tour = page.getByRole("dialog");
+  await expect(tour.getByRole("heading", { name: "Find answers from students" })).toBeVisible();
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(tour.getByRole("heading", { name: "Ask the people who’ve been there" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tour).toBeHidden();
+  await page.reload();
+  await expect(tour).toBeHidden();
+  await page.getByRole("button", { name: "Take a tour" }).click();
+  await expect(tour.getByRole("heading", { name: "Find answers from students" })).toBeVisible();
+  await tour.getByRole("button", { name: "Settle in" }).click();
+  await tour.getByRole("button", { name: "Start exploring" }).click();
+  await expect(tour).toBeHidden();
+});
+
+test("confirmation recovery preserves the original destination", async ({ page }) => {
+  await page.goto("/auth/confirm?code=already-used-code&next=%2Fask&guide=1");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("try logging in");
+  await page.getByRole("link", { name: "Send a new link" }).click();
+  await expect(page).toHaveURL(/auth\/resend\?next=%2Fask&guide=1/);
+  await expect(page.getByRole("heading", { name: "Send a new confirmation link" })).toBeVisible();
+});
+
+test("unopened verification links wait for the user's confirmation", async ({ page }) => {
+  await page.goto("/auth/confirm?token_hash=test-token-hash&type=email");
+  await expect(page.getByRole("button", { name: "Confirm and continue" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
+});

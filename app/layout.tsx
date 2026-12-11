@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "@fontsource-variable/geist";
 import "./globals.css";
+import "./experience.css";
 import { Navigation } from "@/components/navigation";
+import { SiteTour } from "@/components/site-tour";
 import { ownProfile } from "@/lib/data";
 import { session } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/supabase/config";
@@ -22,7 +24,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <a className="skip-link" href="#main">Skip to content</a>
     <Navigation username={profile?.display_name ?? (member ? "My account" : null)} moderator={Boolean(moderator)} />
     <div className="site-body"><main id="main" className="main-content">{children}</main>
-      <footer className="footer"><span>© {new Date().getFullYear()} CampusRelay</span><nav aria-label="Site information"><Link href="/guidelines">Guidelines</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></footer>
+      <footer className="footer"><span>© {new Date().getFullYear()} CampusRelay</span><nav aria-label="Site information"><SiteTour signedIn={Boolean(member)} /><Link href="/guidelines">Guidelines</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></footer>
     </div>
   </body></html>;
 }
