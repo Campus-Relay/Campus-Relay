@@ -18,7 +18,7 @@ export default async function PublicProfile({ params }: Props) {
   if (!profile) notFound();
   const [points, questions] = await Promise.all([
     db.rpc("relay_leaderboard", { recent: false, username_value: username }),
-    db.from("questions").select(questionFields).eq("author_id", profile.id).is("hidden_at", null).is("deleted_at", null).order("created_at", { ascending: false }).limit(6),
+    db.from("questions").select(questionFields).eq("author_id", profile.id).eq("moderation_status", "approved").is("hidden_at", null).is("deleted_at", null).order("created_at", { ascending: false }).limit(6),
   ]);
   const university = universities.find(({ id }) => id && id === profile.university_id);
   const xp = Number(points.data?.[0]?.points ?? 0);

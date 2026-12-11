@@ -12,7 +12,7 @@ export default async function Saved({ searchParams }: { searchParams: SearchPara
   const { data: bookmarks, error } = await member.db.from("bookmarks").select("question_id").eq("user_id", member.id).order("created_at", { ascending: false }).order("question_id").range(page * 20, page * 20 + 19);
   if (error) throw new Error("Could not load saved questions");
   const ids = bookmarks.map(({ question_id }) => question_id);
-  const { data } = ids.length ? await member.db.from("questions").select(questionFields).in("id", ids).is("hidden_at", null).is("deleted_at", null) : { data: [] };
+  const { data } = ids.length ? await member.db.from("questions").select(questionFields).in("id", ids).eq("moderation_status", "approved").is("hidden_at", null).is("deleted_at", null) : { data: [] };
   const questions = new Map(((data ?? []) as Question[]).map((question) => [question.id, question]));
   return <><PageHeading title="Saved questions" description="Return to conversations you want to keep." />
     {questions.size ? <div className="grid-3 list-grid">{ids.map((id) => {

@@ -1,5 +1,5 @@
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -38,6 +38,10 @@ async function ask(title: string, user = author) {
   return rows[0].id;
 }
 
+async function decide(target: string, type: string, decision = "approved", user = moderator) {
+  return as(user, () => db.query("select public.relay_admin_content($1,$2,$3,null,null,'Test audit reason')", [target, type, decision]));
+}
+
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
@@ -45,21 +49,22 @@ beforeAll(async () => {
     create role authenticated;
     create schema auth;
     grant usage on schema auth to anon, authenticated;
-    create table auth.users (id uuid primary key, email_confirmed_at timestamptz);
+    create table auth.users (id uuid primary key, email_confirmed_at timestamptz, email text, created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
     $$;
   `);
-  for (const path of ["supabase/migrations/202612110001_community.sql", "supabase/migrations/202612110002_realtime.sql", "supabase/seed.sql"]) {
+  const migrations = readdirSync("supabase/migrations").filter((path) => path.endsWith(".sql")).sort();
+  for (const path of [...migrations.map((name) => "supabase/migrations/" + name), "supabase/seed.sql"]) {
     await db.exec(readFileSync(path, "utf8"));
   }
   const { rows } = await db.query<{ id: string }>("select id from public.universities where slug='inti'");
   campus = rows[0].id;
-  await db.query("insert into auth.users values ($1,now()),($2,now()),($3,now()),($4,null)", [author, guide, moderator, unconfirmed]);
+  await db.query("insert into auth.users (id,email_confirmed_at,email) values ($1,now(),'author@example.test'),($2,now(),'guide@example.test'),($3,now(),'admin@example.test'),($4,null,'unconfirmed@example.test')", [author, guide, moderator, unconfirmed]);
   await signup(author, "student_one", "explorer");
   await signup(guide, "student_two");
   await signup(moderator, "moderator_one", "explorer");
-  await db.query("insert into public.user_roles values ($1,'moderator')", [moderator]);
+  await db.query("insert into public.user_roles values ($1,'admin'),($2,'guide')", [moderator, guide]);
 });
 
 afterAll(async () => { await db?.close(); });
@@ -68,6 +73,14 @@ describe("real SQL migration, data integrity and RLS", () => {
   it("creates a public open question and notifies the best eligible guide exactly once", async () => {
     question = await ask("Where can I find housing near campus?");
     another = await ask("Where can students find campus transport?");
+    expect((await as(author, () => db.query("select id from public.questions"))).rows).toEqual([]);
+    expect((await as(moderator, () => db.query("select id from public.questions"))).rows).toHaveLength(2);
+    expect((await as(moderator, () => db.query("select id from public.relay_search(null,null,null,null,'newest',0)"))).rows).toEqual([]);
+    expect((await as(guide, () => db.query("select id from public.notifications"))).rows).toEqual([]);
+    await expect(decide(question, "question", "approved", guide)).rejects.toThrow(/Administrator access required/);
+    await decide(question, "question");
+    await decide(question, "question");
+    await decide(another, "question");
     const result = await as(null, () => db.query("select id,status from public.relay_search('housing',null,null,null,'newest',0)"));
     expect(result.rows).toEqual([{ id: question, status: "open" }]);
     const inbox = await as(guide, () => db.query("select question_id from public.notifications where question_id=$1", [question]));
@@ -78,7 +91,7 @@ describe("real SQL migration, data integrity and RLS", () => {
 
   it("requires confirmation and prevents direct writes by ordinary members", async () => {
     await expect(signup(unconfirmed, "awaiting_email")).rejects.toThrow(/Verify your email/);
-    await expect(as(guide, () => db.query("update public.questions set status='resolved' where id=$1", [question]))).rejects.toThrow(/permission denied/);
+    await expect(as(guide, () => db.query("update public.questions set moderation_status='approved' where id=$1", [question]))).rejects.toThrow(/permission denied/);
     await expect(as(guide, () => db.query("insert into public.user_roles values ($1,'admin')", [guide]))).rejects.toThrow(/permission denied/);
     await expect(as(guide, () => db.query("update public.profiles set display_name='Different name' where id=$1", [author]))).rejects.toThrow(/permission denied/);
     const preferences = await as(author, () => db.query("select user_id from public.user_preferences"));
@@ -91,6 +104,9 @@ describe("real SQL migration, data integrity and RLS", () => {
       [question, "Try asking the international student office about the current housing options."],
     ));
     answer = rows[0].id;
+    expect((await as(null, () => db.query("select id from public.answers"))).rows).toEqual([]);
+    expect((await as(null, () => db.query("select url from public.answer_sources"))).rows).toEqual([]);
+    await decide(answer, "answer");
     const status = () => db.query("select status,answer_count from public.questions where id=$1", [question]);
     expect((await status()).rows).toEqual([{ status: "discussion", answer_count: 1 }]);
     await expect(as(guide, () => db.query("select public.relay_accept($1,$2)", [question, answer]))).rejects.toThrow(/Only the question author/);
@@ -139,6 +155,71 @@ describe("real SQL migration, data integrity and RLS", () => {
     expect((await as(null, () => db.query("select result from public.reviews"))).rows).toEqual([{ result: "verified" }]);
     await as(guide, () => db.query("select public.relay_save_answer($1,$2,$3,'policy_claim',array['https://www.imi.gov.my/'])", [question, answer, "I spoke with the international student office about current housing options."]));
     expect((await as(null, () => db.query("select result from public.reviews"))).rows).toEqual([]);
+    expect((await as(null, () => db.query("select id from public.answers"))).rows).toEqual([]);
     expect((await as(guide, () => db.query("select sum(points)::int as xp from public.reputation_events"))).rows).toEqual([{ xp: 0 }]);
+  });
+
+  it("pre-moderates comments and invalidates the board when publication changes", async () => {
+    const { rows } = await as(author, () => db.query<{ id: string }>("select public.relay_submit_comment($1,null,'Do you have any other tips?') as id", [question]));
+    const comment = rows[0].id;
+    expect((await as(author, () => db.query("select id from public.comments"))).rows).toEqual([]);
+    await decide(comment, "comment");
+    expect((await as(null, () => db.query("select id from public.comments"))).rows).toEqual([{ id: comment }]);
+    const before = await as(null, () => db.query<{ version: number }>("select version::int as version from public.board_updates"));
+    await decide(question, "question", "rejected");
+    expect((await as(null, () => db.query("select id from public.comments"))).rows).toEqual([]);
+    const after = await as(null, () => db.query<{ version: number }>("select version::int as version from public.board_updates"));
+    expect(after.rows[0].version).toBe(before.rows[0].version + 1);
+    await decide(question, "question");
+  });
+
+  it("protects the user directory, roles, suspension, badges, and directory mutations", async () => {
+    await expect(as(guide, () => db.query("select * from public.relay_admin_users(null,null,null,0)"))).rejects.toThrow(/Administrator access required/);
+    const users = await as(moderator, () => db.query("select id from public.relay_admin_users('unconfirmed',null,null,0)"));
+    expect(users.rows).toEqual([{ id: unconfirmed }]);
+    await as(moderator, () => db.query("select public.relay_admin_user($1,'grant_badge','verified_student','Student verified')", [guide]));
+    expect((await as(null, () => db.query("select badge from public.profile_badges"))).rows).toEqual([{ badge: "verified_student" }]);
+    await expect(as(guide, () => db.query("select public.relay_admin_user($1,'role','admin','Should fail')", [guide]))).rejects.toThrow(/Administrator access required/);
+    await expect(as(moderator, () => db.query("select public.relay_admin_user($1,'role','user','Should fail')", [moderator]))).rejects.toThrow(/own access/);
+    await as(moderator, () => db.query("select public.relay_admin_user($1,'suspend','','Test suspension')", [guide]));
+    await expect(ask("This suspended user should not post", guide)).rejects.toThrow(/account is restricted/);
+    await as(moderator, () => db.query("select public.relay_admin_user($1,'restore','','Test restoration')", [guide]));
+    await as(moderator, () => db.query("select public.relay_admin_directory('article','housing-guide','save','Housing at Campus','','','This is a test guide to housing.')"));
+    expect((await as(null, () => db.query("select slug from public.knowledge_articles"))).rows).toEqual([{ slug: "housing-guide" }]);
+    await as(moderator, () => db.query("select public.relay_admin_directory('article','housing-guide','archive','','','','')"));
+    expect((await as(null, () => db.query("select slug from public.knowledge_articles"))).rows).toEqual([]);
+  });
+
+  it("uses helpful votes and verified badges to rank answers, then pins an accepted answer", async () => {
+    await decide(answer, "answer");
+    const { rows } = await as(moderator, () => db.query<{ id: string }>(
+      "select public.relay_save_answer($1,null,'An alternate answer for campus housing.','personal_experience','{}') as id", [question],
+    ));
+    const other = rows[0].id;
+    const ranked = (order: string) => as(null, () => db.query("select id from public.relay_ranked_answers($1,$2,0)", [question, order]));
+    expect((await ranked("recommended")).rows).toEqual([{ id: answer }]);
+    await decide(other, "answer");
+    expect((await ranked("recommended")).rows).toEqual([{ id: answer }, { id: other }]);
+    await as(author, () => db.query("select public.relay_vote($1,$2,true)", [question, other]));
+    expect((await ranked("recommended")).rows[0]).toEqual({ id: other });
+    await as(moderator, () => db.query("select public.relay_accept($1,$2)", [question, answer]));
+    expect((await ranked("recommended")).rows[0]).toEqual({ id: answer });
+    expect((await ranked("newest")).rows[0]).toEqual({ id: answer });
+  });
+
+  it("enforces RLS on every exposed table and audits confirmed account deletion", async () => {
+    const security = await db.query("select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity");
+    expect(security.rows).toEqual([]);
+    const deleteAccount = (account: string, confirmation: string, acting = moderator) => as(acting, () =>
+      db.query("select public.relay_admin_delete_user($1,$2,'Review confirmed for fixture')", [account, confirmation]));
+    await expect(deleteAccount(guide, guide, author)).rejects.toThrow(/Administrator access required/);
+    await expect(deleteAccount(guide, "incorrect")).rejects.toThrow(/exact account/);
+    await expect(deleteAccount(moderator, moderator)).rejects.toThrow(/must be demoted/);
+    await as(guide, () => db.query("select public.relay_vote($1,null,true)", [question]));
+    await deleteAccount(guide, guide);
+    const rows = await db.query("select q.helpful_count, a.author_id from public.questions q join public.answers a on a.question_id=q.id where q.id=$1 and a.id=$2", [question,answer]);
+    expect(rows.rows).toEqual([{ helpful_count: 0, author_id: null }]);
+    expect((await as(moderator, () => db.query("select action from public.moderation_log where target_id=$1 and action='user_deleted'", [guide]))).rows).toHaveLength(1);
+    await expect(ask("A deleted account cannot keep posting", guide)).rejects.toThrow(/Verify your email/);
   });
 });

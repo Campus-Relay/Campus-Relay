@@ -21,7 +21,7 @@ export function Navigation({ username, moderator }: { username: string | null; m
   const personal = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }, { href: "/saved", label: "Saved questions", icon: Bookmark },
     { href: "/notifications", label: "Notifications", icon: Bell }, { href: "/settings", label: "Settings", icon: Settings },
-    ...(moderator ? [{ href: "/admin", label: "Moderation", icon: ShieldCheck }] : []),
+    ...(moderator ? [{ href: "/admin", label: "Administration", icon: ShieldCheck }] : []),
   ];
   function items(links: typeof navigation) {
     return links.map(({ href, label, icon: Icon }) => {

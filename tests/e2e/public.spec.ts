@@ -29,6 +29,12 @@ test("visitors are sent to sign-in when they try to post", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
 
+test("the admin route sends anonymous visitors home", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: /Studying abroad/ })).toBeVisible();
+});
+
 for (const width of [375, 768, 1024, 1440]) {
   test(`home and board fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 920 });
@@ -70,7 +76,7 @@ test("first-visit tour is skippable, persists, and can be replayed", async ({ pa
 test("confirmation recovery preserves the original destination", async ({ page }) => {
   await page.goto("/auth/confirm?code=already-used-code&next=%2Fask&guide=1");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("try logging in");
+  await expect(page.getByRole("status").filter({ hasText: "try logging in" })).toBeVisible();
   await page.getByRole("link", { name: "Send a new link" }).click();
   await expect(page).toHaveURL(/auth\/resend\?next=%2Fask&guide=1/);
   await expect(page.getByRole("heading", { name: "Send a new confirmation link" })).toBeVisible();

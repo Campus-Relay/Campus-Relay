@@ -16,6 +16,8 @@ supabase migration list --remote
 
 Check the linked project before the push. The seed contains only topics, universities and resources. Do not use the local Auth configuration as hosted configuration. [Hosted migration guide](https://supabase.com/docs/guides/deployment/database-migrations)
 
+Apply the launch migrations to the isolated staging Supabase project before running the staging application or starting its authenticated browser tests. Apply those same versioned migrations to production before promoting the launch application. Existing questions and answers are grandfathered as approved. Keep the database password and private keys in their existing credential stores.
+
 ## Auth and email
 
 1. In Supabase **Authentication → Sign In / Providers**, enable Email signups and email confirmation. Configure a custom SMTP sender under **Authentication → SMTP Settings** for public registration. Supabase’s built-in sender is limited to team addresses. Verify the sending domain before launch.
@@ -47,13 +49,15 @@ CampusRelay uses no paid AI API or service-role key. SMTP credentials belong in 
 
 ```sql
 insert into public.user_roles (user_id, role)
-select id, 'admin'
-from public.profiles
-where id = '00000000-0000-0000-0000-000000000000'::uuid
+select p.id, 'admin'
+from public.profiles p
+join auth.users u on u.id=p.id
+where p.id = '00000000-0000-0000-0000-000000000000'::uuid
+  and u.email_confirmed_at is not null
 on conflict (user_id) do update set role=excluded.role;
 ```
 
 3. Verify the deployment from a private browser window. Open the homepage, board, university and resources pages. Use a test environment for writing test content.
-4. On the test deployment, register and verify two accounts. Complete onboarding, ask from one account, answer from the second, then return to the first to vote, bookmark and accept. Sign out to confirm the resolved question is public.
-5. Report a contribution, verify the reporting account cannot read the moderation queue, then resolve the report with the moderator account. Check the audit event.
+4. On the test deployment, register two accounts and assign one the Guide role. Complete onboarding and ask from the other account. Confirm that a separate public board tab updates after an admin approves the question. Have the Guide follow the notification and answer, approve the answer in the queue, then return to the first account to vote and bookmark.
+5. Report a contribution, verify the reporting account cannot read the moderation queue, then resolve the report with an admin account. Check the audit event.
 6. Verify registration mail delivery, the canonical URL, accessibility of navigation at 375px and the operator contact details in the terms and privacy notice.

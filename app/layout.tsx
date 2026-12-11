@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [profile, member] = await Promise.all([ownProfile(), session()]);
-  const { data: moderator } = member ? await member.db.rpc("relay_is_moderator") : { data: false };
+  const { data: moderator } = member ? await member.db.rpc("relay_is_admin") : { data: false };
   return <html lang="en"><body>
     <a className="skip-link" href="#main">Skip to content</a>
     <Navigation username={profile?.display_name ?? (member ? "My account" : null)} moderator={Boolean(moderator)} />

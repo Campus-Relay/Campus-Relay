@@ -183,3 +183,30 @@ a.thread-count:hover { text-decoration: underline; }
   .hero-visual img,.hero-caption,.site-tour[open],.tour-art-card,.tour-float,.tour-spark { animation: none; }
   .hero-caption,.setup-progress span::before { transition: none; }
 }
+
+/* Launch layout and feedback */
+.page-heading h1 { color: var(--forest); text-wrap: balance; }
+.page-heading .section-head { gap: 12px 20px; }
+.home-section .section-head { align-items: baseline; }
+.campus-directory .university-card { min-height: 85px; }
+.campus-directory .university-name { font-size: 15px; }
+.board-live,.board-live-status { display: inline-flex; align-items: center; gap: 7px; }
+.board-live-status { color: #365e47; font-size: 12px; font-weight: 650; }
+.board-live-status > span { width: 7px; height: 7px; border-radius: 50%; background: #398550; flex: none; }
+.profile-badge { background: #e8f3e0; color: #27573d; }
+.library-heading { margin-bottom: 2px; font-size: 22px; font-weight: 715; color: var(--forest); }
+.library-article summary { font-weight: 690; color: var(--forest); }
+.discussion-comments { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; }
+.discussion-comments summary { color: #426352; font-size: 13px; font-weight: 650; }
+.discussion-comments .form { margin-top: 10px; }
+.thread-comment { border-left: 2px solid #c6ddca; margin-top: 8px; padding: 6px 10px; }
+.thread-comment .question-body { margin: 5px 0 0; font-size: 14px; }
+.dashboard-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; background: #edf5e7; }
+.dashboard-overview .row-actions { margin: 0; }
+.dashboard-reputation { color: var(--forest); }
+.dashboard-reputation h2 { margin-top: 6px; font-size: clamp(1.65rem, 4vw, 2.35rem); font-weight: 730; }
+.dashboard-section { margin-top: clamp(23px, 3.2vw, 36px); }
+@media (max-width: 640px) {
+  .dashboard-overview { grid-template-columns: minmax(0, 1fr); }
+  .board-live { gap: 5px; }
+}

@@ -13,10 +13,15 @@ export default async function Knowledge({ searchParams }: { searchParams: Search
   const topic = topics.find((item) => item.slug === one(params.topic))?.slug;
   const university = universities.find((entry) => entry.slug === one(params.university));
   const page = readPage(params.page);
-  const { items, unavailable } = await searchQuestions({ query, topic, university: university?.id, status: "resolved", page });
+  const articleQuery = db?.from("knowledge_articles").select("slug,title,body").is("archived_at", null).order("title").limit(15);
+  const [{ items, unavailable }, articles] = await Promise.all([
+    searchQuestions({ query, topic, university: university?.id, status: "resolved", page }),
+    articleQuery && !topic && !university && page === 0
+      ? (query ? articleQuery.textSearch("title", query, { type: "websearch", config: "simple" }) : articleQuery) : null,
+  ]);
   const ids = items.map(({ accepted_answer_id }) => accepted_answer_id).filter((id): id is string => !!id);
   const [answers, sources] = db && ids.length ? await Promise.all([
-    db.from("answers").select("id,body,updated_at").in("id", ids).is("deleted_at", null).is("hidden_at", null),
+    db.from("answers").select("id,body,updated_at").in("id", ids).is("deleted_at", null).eq("moderation_status", "approved").is("hidden_at", null),
     db.from("answer_sources").select("answer_id,url").in("answer_id", ids),
   ]) : [null, null];
   function href(next: number) {
@@ -36,7 +41,12 @@ export default async function Knowledge({ searchParams }: { searchParams: Search
         {links.map(({ url }) => <div key={url}><a href={url} target="_blank" rel="nofollow ugc noopener noreferrer" className="answer-source">{URL.parse(url)?.hostname ?? "Source"} <ArrowUpRight size={14} /></a></div>)}
       </article>;
     })}</div>
-    {items.length === 0 && <Empty title={unavailable ? "The knowledge library is currently unavailable" : "No resolved questions match yet"} href="/board" action="Explore the board" />}
+    {!!articles?.data?.length && <section className="subsection stack" aria-label="CampusRelay guides">
+      <h2 className="library-heading">CampusRelay guides</h2>
+      {articles.data.map((article) => <details key={article.slug} className="card panel library-article">
+        <summary>{article.title}</summary><p className="question-body">{article.body}</p>
+      </details>)}</section>}
+    {items.length === 0 && !articles?.data?.length && <Empty title={unavailable ? "The knowledge library is currently unavailable" : "No articles or resolved questions match yet"} href="/board" action="Explore the board" />}
     <div className="pagination">{page > 0 && <Link className="text-link" href={href(page - 1)}>Previous</Link>}{items.length === 12 && page < 1000 && <Link className="text-link" href={href(page + 1)}>Next</Link>}</div>
   </>;
 }

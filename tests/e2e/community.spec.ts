@@ -1,16 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const enabled = process.env.PLAYWRIGHT_TEST_SIGNUPS === "1";
-test.skip(!enabled, "Requires an isolated test Supabase backend with email confirmation disabled.");
+const adminEmail = process.env.PLAYWRIGHT_TEST_ADMIN_EMAIL;
+const adminPassword = process.env.PLAYWRIGHT_TEST_ADMIN_PASSWORD;
+const testOrigin = process.env.PLAYWRIGHT_BASE_URL ?? "";
+const allowedOrigin = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?$/.test(testOrigin)
+  || (testOrigin && testOrigin === process.env.PLAYWRIGHT_ISOLATED_ORIGIN);
 
-async function register(page: Page, label: string, suffix: string, guide: boolean) {
+test.skip(process.env.PLAYWRIGHT_TEST_SIGNUPS !== "1" || !adminEmail || !adminPassword || !allowedOrigin
+  || /^https:\/\/campusrelaykl\.vercel\.app(?:\/|$)/i.test(testOrigin), "Requires a confirmed admin and an isolated Supabase deployment.");
+
+async function register(page: Page, username: string, guide: boolean) {
   await page.goto("/auth?mode=register" + (guide ? "&guide=1" : ""));
-  await page.getByRole("textbox", { name: "Email" }).fill("campusrelay_" + label + "_" + suffix + "@example.com");
-  await page.getByLabel("Password", { exact: true }).fill("CampusRelay-test_" + suffix + "-2026");
+  await page.getByLabel("Email address", { exact: true }).fill(username + "@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("CampusRelay-test_" + username + "-2026");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Make yourself at home" })).toBeVisible();
-  await page.getByLabel("Display name").fill(label === "guide" ? "Browser Guide" : "Browser Student");
-  await page.getByLabel("Username").fill(label + "_" + suffix);
+  await page.getByLabel("Display name").fill(guide ? "Browser Guide" : "Browser Student");
+  await page.getByLabel("Username").fill(username);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("University (optional)").selectOption({ label: "INTI International University" });
   if (guide) {
@@ -21,35 +27,81 @@ async function register(page: Page, label: string, suffix: string, guide: boolea
   await expect(page).toHaveURL(/dashboard/);
 }
 
-test("two students register, match, post and accept a helpful answer", async ({ browser }) => {
-  const suffix = Date.now().toString(36);
-  const guideContext = await browser.newContext();
-  const authorContext = await browser.newContext();
-  try {
-    const guide = await guideContext.newPage();
-    const author = await authorContext.newPage();
-    await register(guide, "guide", suffix, true);
-    await register(author, "author", suffix, false);
-    await author.goto("/ask");
-    const title = "How can I find student housing near campus " + suffix + "?";
-    await author.getByLabel("Title", { exact: true }).fill(title);
-    await author.getByLabel("Description").fill("I am coming to Malaysia and would like suggestions from students who have lived near campus.");
-    await author.getByLabel("Topic", { exact: true }).selectOption("housing");
-    await author.getByLabel("University (optional)").selectOption({ label: "INTI International University" });
-    await author.getByRole("button", { name: "Post question" }).click();
-    await expect(author.getByRole("heading", { name: title })).toBeVisible();
-    await guide.goto("/notifications");
-    await guide.getByRole("link", { name: title }).click();
-    await guide.getByText("Write an answer", { exact: true }).click();
-    await guide.getByLabel("Your answer").fill("The student services office can help you learn about campus housing and rental options.");
-    await guide.getByRole("button", { name: "Post answer" }).click();
-    await expect(guide.getByRole("heading", { name: "1 answer" })).toBeVisible();
-    await author.reload();
-    await author.getByRole("button", { name: "Accept answer", exact: true }).click();
-    await expect(author.getByText("Accepted answer", { exact: true })).toBeVisible();
-    await author.getByRole("button", { name: "Helpful · 0" }).click();
-    await expect(author.getByRole("button", { name: "Helpful · 1" })).toHaveAttribute("aria-pressed", "true");
-  } finally {
-    await Promise.all([guideContext.close(), authorContext.close()]);
-  }
-});
+async function approve(page: Page, item: "question" | "answer", text: string) {
+  await page.goto("/admin?kind=" + item);
+  const submission = page.locator("article").filter({ hasText: text }).first();
+  await submission.getByText("Review submission", { exact: true }).click();
+  await submission.getByLabel("Decision").selectOption("approved");
+  await submission.getByLabel("Audit reason").fill("Verified launch journey in isolated staging.");
+  await submission.getByRole("button", { name: "Save decision" }).click();
+  await expect(submission).toBeHidden();
+}
+
+for (const width of [1440, 375]) {
+  test("moderated guide journey at " + width + "px", async ({ browser }) => {
+    test.setTimeout(105000);
+    const suffix = width.toString(36) + Date.now().toString(36);
+    const settings = { viewport: { width, height: 900 } };
+    const [guideContext, authorContext, adminContext, viewerContext] = await Promise.all([
+      browser.newContext(settings), browser.newContext(settings), browser.newContext(settings), browser.newContext(settings),
+    ]);
+    try {
+      await viewerContext.addInitScript(() => localStorage.setItem("campusrelay-tour-v1", "1"));
+      const [guide, author, admin, viewer] = await Promise.all([guideContext.newPage(), authorContext.newPage(), adminContext.newPage(), viewerContext.newPage()]);
+      const guideName = "guide_" + suffix;
+      await register(guide, guideName, true);
+      await register(author, "author_" + suffix, false);
+      await admin.goto("/auth?next=%2Fadmin");
+      await admin.getByLabel("Email address", { exact: true }).fill(adminEmail!);
+      await admin.getByLabel("Password", { exact: true }).fill(adminPassword!);
+      await admin.getByRole("button", { name: "Log in", exact: true }).click();
+      await expect(admin).toHaveURL(/\/admin/);
+      await admin.goto("/admin?tab=users&q=" + guideName);
+      const guideCard = admin.locator("article").filter({ hasText: "@" + guideName });
+      await guideCard.getByText("Manage account", { exact: true }).click();
+      await guideCard.getByLabel("Role", { exact: true }).selectOption("guide");
+      await guideCard.getByLabel("Audit reason").first().fill("Guide role for staging test.");
+      await guideCard.getByRole("button", { name: "Save role" }).click();
+      await expect(guideCard.getByRole("status")).toContainText("Account updated");
+
+      await viewer.goto("/board");
+      await viewer.evaluate(() => { document.body.dataset.launchFixture = "present"; });
+      await author.goto("/ask");
+      const title = "How can I find student housing near campus " + suffix + "?";
+      await author.getByLabel("Title", { exact: true }).fill(title);
+      await author.getByLabel("Description").fill("I am coming to Malaysia and would like suggestions from students who have lived near campus.");
+      await author.getByLabel("Topic", { exact: true }).selectOption("housing");
+      await author.getByLabel("University (optional)").selectOption({ label: "INTI International University" });
+      await author.getByRole("button", { name: "Post question" }).click();
+      await expect(author.getByText(/pending review/)).toBeVisible();
+      await expect(viewer.getByRole("heading", { name: title })).toHaveCount(0);
+      await approve(admin, "question", title);
+      const row = viewer.locator(".board-row").filter({ has: viewer.getByRole("heading", { name: title }) });
+      await expect(row).toBeVisible({ timeout: 20000 });
+      expect(await viewer.evaluate(() => document.body.dataset.launchFixture)).toBe("present");
+
+      await guide.goto("/notifications");
+      await guide.getByRole("link", { name: title }).click();
+      const thread = guide.url();
+      const answer = "The student services office can help you learn about campus housing and rental options.";
+      await guide.getByText("Write an answer", { exact: true }).click();
+      await guide.getByLabel("Your answer").fill(answer);
+      await guide.getByRole("button", { name: "Post answer" }).click();
+      await expect(guide.getByText("Answer submitted for moderation.")).toBeVisible();
+      await author.goto(thread);
+      await expect(author.getByText(answer, { exact: true })).toHaveCount(0);
+      await approve(admin, "answer", answer);
+      await author.reload();
+      await expect(author.getByRole("heading", { name: "1 answer" })).toBeVisible();
+      await author.getByRole("button", { name: "Helpful · 0" }).click();
+      await expect(author.getByRole("button", { name: "Helpful · 1" })).toHaveAttribute("aria-pressed", "true");
+      await author.getByRole("button", { name: "Save", exact: true }).click();
+      await author.goto("/saved");
+      await expect(author.getByRole("link", { name: title })).toBeVisible();
+      await guide.goto("/admin");
+      await expect(guide).toHaveURL(/\/$/);
+    } finally {
+      await Promise.all([guideContext.close(), authorContext.close(), adminContext.close(), viewerContext.close()]);
+    }
+  });
+}

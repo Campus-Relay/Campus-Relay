@@ -11,7 +11,7 @@ export default async function Notifications() {
   const notices = await db.from("notifications").select("id,question_id,kind,created_at,read_at").eq("recipient_id", id).order("created_at", { ascending: false }).limit(50);
   if (notices.error) throw new Error("Could not load notifications");
   const ids = notices.data.map(({ question_id }) => question_id);
-  const { data } = ids.length ? await db.from("questions").select("id,slug,title").in("id", ids).is("hidden_at", null).is("deleted_at", null) : { data: [] };
+  const { data } = ids.length ? await db.from("questions").select("id,slug,title").in("id", ids).eq("moderation_status", "approved").is("hidden_at", null).is("deleted_at", null) : { data: [] };
   const questions = new Map((data ?? []).map((question) => [question.id, question]));
   const visible = notices.data.filter(({ question_id }) => questions.has(question_id));
   return <div className="narrow"><PageHeading title="Notifications" description="See questions matched to your expertise.">

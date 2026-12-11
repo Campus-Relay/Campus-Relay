@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { requireMember, destination } from "@/lib/access";
+import { requireAdmin, requireMember, destination } from "@/lib/access";
 import { database } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/supabase/config";
 import { authSchema, profileSchema, questionSchema, answerSchema } from "@/lib/validation";
@@ -59,6 +59,12 @@ export async function authenticate(_: ActionState, form: FormData): Promise<Acti
     }
     if (error) return { error: error.status === 429 ? "Too many attempts. Please try again in a moment." : "Sign-in failed. Check your email and password and try again." };
   }
+  const suspended = await db.rpc("relay_account_suspended");
+  if (suspended.error || suspended.data) {
+    await db.auth.signOut({ scope: "local" });
+    if (suspended.error) return { error: "Couldn’t verify your account access. Try again shortly." };
+    redirect("/auth/restricted");
+  }
   emailCookie.delete(pendingEmailCookie);
   revalidatePath("/", "layout");
   redirect(authPath("/onboarding", next, guide));
@@ -108,7 +114,7 @@ export async function askQuestion(_: ActionState, form: FormData): Promise<Actio
   if (mutation.error) return result(mutation, "");
   revalidatePath("/");
   revalidatePath("/board");
-  redirect("/q/" + mutation.data);
+  redirect("/dashboard?submitted=question");
 }
 
 export async function editQuestion(q: { id: string; slug: string }, _: ActionState, form: FormData): Promise<ActionState> {
@@ -118,6 +124,7 @@ export async function editQuestion(q: { id: string; slug: string }, _: ActionSta
   if (!checked.success) return { error: checked.error.issues[0].message };
   const response = result(await db.rpc("relay_edit_question", { target: q.id, title_value: checked.data.title, body_value: checked.data.body }), "Question updated.");
   if (!response.error) revalidatePath(path);
+  if (!response.error) redirect("/dashboard?submitted=edit");
   return response;
 }
 
@@ -131,12 +138,21 @@ export async function saveAnswer(q: { id: string; slug: string }, answer: string
   if (!checked.success) return { error: checked.error.issues[0].message };
   const response = result(await db.rpc("relay_save_answer", {
     target: q.id, edit_id: answer, body_value: checked.data.body, type_value: checked.data.kind, source_urls: checked.data.sources,
-  }), answer ? "Answer updated." : "Answer posted.");
+  }), answer ? "Edit submitted for moderation." : "Answer submitted for moderation.");
   if (!response.error) {
     revalidatePath(path);
     revalidatePath("/board");
   }
   return response;
+}
+
+export async function submitComment(question: { id: string; slug: string }, answer: string | null, _: ActionState, form: FormData): Promise<ActionState> {
+  const path = "/q/" + question.slug;
+  const { db } = await requireMember(path);
+  const body = value(form, "body").trim();
+  if (body.length < 3 || body.length > 2000) return { error: "Comments must be 3 to 2,000 characters." };
+  const mutation = await db.rpc("relay_submit_comment", { target: question.id, answer_value: answer, body_value: body });
+  return result(mutation, "Comment submitted for moderation.");
 }
 
 type QuestionCommand = { id: string; slug: string; answer?: string | null } & (
@@ -184,7 +200,7 @@ export async function requestDeletion(_: ActionState, form: FormData): Promise<A
 }
 
 export async function moderate(_: ActionState, form: FormData): Promise<ActionState> {
-  const { db } = await requireMember("/admin");
+  const { db } = await requireAdmin();
   const target = value(form, "target");
   const operation = value(form, "operation");
   const reason = value(form, "reason").trim();

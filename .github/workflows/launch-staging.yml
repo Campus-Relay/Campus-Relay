@@ -1,0 +1,87 @@
+name: Launch staging checks
+
+on:
+  push:
+    branches: [codex/launch-staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      PLAYWRIGHT_BASE_URL: http://localhost:3000
+      PLAYWRIGHT_TEST_SIGNUPS: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - name: Start the disposable Supabase stack
+        run: |
+          supabase start > "$RUNNER_TEMP/supabase-start.log" 2>&1 || {
+            echo "The disposable Supabase stack failed to start."
+            exit 1
+          }
+          supabase status -o env > "$RUNNER_TEMP/campusrelay-supabase.env"
+      - name: Create a confirmed test administrator
+        run: |
+          node --env-file="$RUNNER_TEMP/campusrelay-supabase.env" --input-type=module <<'NODE'
+          import { execFileSync } from "node:child_process";
+          import { randomUUID } from "node:crypto";
+          import { appendFileSync } from "node:fs";
+          import { createClient } from "@supabase/supabase-js";
+
+          const url = new URL(process.env.API_URL);
+          if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
+            throw new Error("The fixture requires a local Supabase API.");
+          }
+          const publishableKey = process.env.PUBLISHABLE_KEY || process.env.ANON_KEY;
+          const localAdminKey = process.env.SECRET_KEY || process.env.SERVICE_ROLE_KEY;
+          const client = createClient(url.origin, localAdminKey, {
+            auth: { autoRefreshToken: false, persistSession: false },
+          });
+          const email = "launch-admin@example.com";
+          const password = randomUUID() + "Aa1!";
+          const { data, error } = await client.auth.admin.createUser({
+            email, password, email_confirm: true,
+          });
+          const user = data?.user?.id;
+          if (error || !user || !/^[a-f0-9-]{36}$/i.test(user)) {
+            throw new Error("Could not create the fixture administrator.", { cause: error });
+          }
+          execFileSync("docker", ["exec", "-i", "supabase_db_campusrelay", "psql",
+            "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], {
+            input: "insert into public.profiles(id, username, display_name) values ('" + user + "', 'launch_admin', 'Staging Admin');\n"
+              + "insert into public.user_roles(user_id, role) values ('" + user + "', 'admin');\n",
+          });
+          console.log("::add-mask::" + password);
+          appendFileSync(process.env.GITHUB_ENV, [
+            "NEXT_PUBLIC_SUPABASE_URL=" + url.origin,
+            "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" + publishableKey,
+            "PLAYWRIGHT_TEST_ADMIN_EMAIL=" + email,
+            "PLAYWRIGHT_TEST_ADMIN_PASSWORD=" + password,
+            "",
+          ].join("\n"));
+          NODE
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - name: Test the production app against the disposable backend
+        run: |
+          npm run start -- --hostname localhost > "$RUNNER_TEMP/campusrelay-next.log" 2>&1 &
+          curl --fail --silent --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3000/ -o /dev/null
+          npm run test:e2e -- --workers=1

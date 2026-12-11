@@ -1,0 +1,22 @@
+
+.admin { max-width: 1040px; margin-inline: auto; }
+.admin-access { display: inline-flex; align-items: center; gap: 6px; background: #e5efdc; color: var(--forest); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 680; }
+.admin-tabs,.admin-filter nav { display: flex; flex-wrap: wrap; gap: 5px; }
+.admin-tabs { border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 16px; }
+.admin-tabs a,.admin-filter a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; color: var(--forest); font-size: 13px; font-weight: 650; }
+.admin-tabs a[aria-current],.admin-filter a[aria-current],.admin-tabs a:hover,.admin-filter a:hover { background: #e5f2df; }
+.admin-filter { display: flex; padding: 9px; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.admin-filter a { text-transform: capitalize; }
+.admin-stack { display: grid; gap: 12px; }
+.admin-entry { padding: clamp(13px, 2.5vw, 22px); min-width: 0; overflow-wrap: anywhere; }
+.admin-entry-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.admin-entry h2 { color: var(--forest); font-weight: 705; font-size: 19px; }
+.admin-entry .disclosure > summary,.admin-entry > summary { color: var(--forest); font-weight: 670; }
+.admin-entry .question-tags { margin-top: 6px; }
+.admin-state-pending,.admin-state-rejected,.admin-state-approved { text-transform: capitalize; }
+.admin-state-pending { background: #fcf0d4; color: #79510e; }
+.admin-state-rejected { background: #fae8e2; color: #7a351e; }
+.admin-state-approved { background: #e8f4e1; color: #2b5938; }
+.admin-account-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding-block: 12px; }
+.admin-destructive > summary { color: #823c28 !important; }
+@media (max-width: 550px) { .admin-account-actions { grid-template-columns: 1fr; } }

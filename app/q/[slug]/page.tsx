@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Bookmark, Check, Flag, MessageCircle, ThumbsUp } from "lucide-react";
-import { editQuestion, questionAction, saveAnswer } from "@/app/actions";
+import { editQuestion, questionAction, saveAnswer, submitComment } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { ProfileBadges } from "@/components/profile-badges";
 import { Empty, StatusPill } from "@/components/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { answerTypes, reportReasons, topics } from "@/lib/catalog";
 import { relativeDate, dateLabel, reviewLabel } from "@/lib/community";
-import { answerFields, directory, getQuestion, one, readPage, type Answer, type Profile, type Question, type SearchParams } from "@/lib/data";
+import { directory, getQuestion, one, readPage, type Answer, type Profile, type Question, type SearchParams } from "@/lib/data";
 import { database, session } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: SearchParams };
+type Comment = { id: string; author_id: string | null; answer_id: string | null; body: string; created_at: string };
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
@@ -22,6 +24,7 @@ function Byline({ profile, posted }: { profile?: Profile; posted: string }) {
   return <div className="thread-byline">
     <span className="thread-avatar" aria-hidden="true">{profile?.display_name.slice(0, 1).toUpperCase() ?? "?"}</span>
     {profile ? <Link href={"/u/" + profile.username}>{profile.display_name}</Link> : <span>Former member</span>}
+    <ProfileBadges badges={profile?.profile_badges?.map(({ badge }) => badge) ?? []} />
     <time dateTime={posted}>{relativeDate(posted)}</time>
   </div>;
 }
@@ -48,26 +51,42 @@ function AnswerEditor({ question, answer, links = [] }: { question: Question; an
   </ActionForm>;
 }
 
+function ThreadComments({ comments, profiles, question, answer, signedIn }: {
+  comments: Comment[]; profiles: Map<string, Profile>; question: Question; answer: string | null; signedIn: boolean;
+}) {
+  if (!comments.length && !signedIn) return null;
+  return <details className="discussion-comments">
+    <summary>{comments.length ? comments.length + (comments.length === 1 ? " comment" : " comments") : "Add a comment"}</summary>
+    {comments.map((comment) => <article key={comment.id} className="thread-comment">
+      <Byline profile={profiles.get(comment.author_id ?? "")} posted={comment.created_at} /><p className="question-body">{comment.body}</p>
+    </article>)}
+    {signedIn && <ActionForm action={submitComment.bind(null, { id: question.id, slug: question.slug }, answer)} submit="Submit comment" resetAfterSuccess>
+      <label className="field">Comment<textarea name="body" required minLength={3} maxLength={2000} rows={2} /></label>
+    </ActionForm>}
+  </details>;
+}
+
 export default async function QuestionPage({ params, searchParams }: Props) {
   const [{ slug }, search] = await Promise.all([params, searchParams]);
   const [question, db, member, universities] = await Promise.all([getQuestion(slug), database(), session(), directory()]);
   if (!question || !db) notFound();
   const page = readPage(search.page);
   const newest = one(search.sort) === "newest";
-  const answerQuery = db.from("answers").select(answerFields).eq("question_id", question.id).is("hidden_at", null).is("deleted_at", null);
-  const listQuery = question.accepted_answer_id ? answerQuery.neq("id", question.accepted_answer_id) : answerQuery;
-  const [answerList, acceptedRow, saved, myQuestionVote] = await Promise.all([
-    (newest ? listQuery.order("created_at", { ascending: false }) : listQuery.order("helpful_count", { ascending: false }).order("created_at")).order("id").range(page * 20, page * 20 + 19),
-    question.accepted_answer_id && page === 0 ? db.from("answers").select(answerFields).eq("id", question.accepted_answer_id).is("hidden_at", null).is("deleted_at", null).maybeSingle() : null,
+  const [answerList, saved, myQuestionVote, admin] = await Promise.all([
+    db.rpc("relay_ranked_answers", { target: question.id, order_value: newest ? "newest" : "recommended", page_value: page }),
     member ? db.from("bookmarks").select("question_id").eq("question_id", question.id).eq("user_id", member.id).maybeSingle() : null,
     member ? db.from("question_votes").select("question_id").eq("question_id", question.id).eq("user_id", member.id).maybeSingle() : null,
+    member ? db.rpc("relay_is_admin") : null,
   ]);
-  if (answerList.error || acceptedRow?.error) throw new Error("Could not load answers");
-  const answers = [...(acceptedRow?.data ? [acceptedRow.data] : []), ...answerList.data] as Answer[];
+  if (answerList.error) throw new Error("Could not load answers");
+  const answers = (answerList.data as Answer[]).slice(0, 20);
   const ids = answers.map(({ id }) => id);
-  const authorIds = Array.from(new Set([question.author_id, ...answers.map(({ author_id }) => author_id)].filter((id): id is string => !!id)));
+  const commentsQuery = db.from("comments").select("id,author_id,answer_id,body,created_at").eq("question_id", question.id).eq("moderation_status", "approved");
+  const { data: commentRows } = await (ids.length ? commentsQuery.or("answer_id.is.null,answer_id.in.(" + ids.join(",") + ")") : commentsQuery.is("answer_id", null)).order("created_at").limit(100);
+  const comments = (commentRows ?? []) as Comment[];
+  const authorIds = Array.from(new Set([question.author_id, ...answers.map(({ author_id }) => author_id), ...comments.map(({ author_id }) => author_id)].filter((id): id is string => !!id)));
   const [authors, sources, reviews, votes] = await Promise.all([
-    authorIds.length ? db.from("profiles").select("id,username,display_name,bio,university_id").in("id", authorIds) : null,
+    authorIds.length ? db.from("profiles").select("id,username,display_name,bio,university_id,profile_badges(badge)").in("id", authorIds) : null,
     ids.length ? db.from("answer_sources").select("answer_id,url").in("answer_id", ids) : null,
     ids.length ? db.from("reviews").select("answer_id,reviewer_id,result,notes,reviewed_at,due_at").is("invalidated_at", null).in("answer_id", ids) : null,
     member && ids.length ? db.from("answer_votes").select("answer_id").eq("user_id", member.id).in("answer_id", ids) : null,
@@ -105,12 +124,13 @@ export default async function QuestionPage({ params, searchParams }: Props) {
         <label className="field">Title<input name="title" required minLength={12} maxLength={150} defaultValue={question.title} /></label>
         <label className="field">Description<textarea name="body" required minLength={30} maxLength={5000} rows={5} defaultValue={question.body} /></label>
       </ActionForm></details>}
+      <ThreadComments comments={comments.filter(({ answer_id }) => !answer_id)} profiles={profiles} question={question} answer={null} signedIn={!!member} />
     </article>
     <section className="thread-responses" id="answers" aria-labelledby="answers-heading">
       <header className="thread-responses-heading">
         <h2 id="answers-heading">{question.answer_count + (question.answer_count === 1 ? " answer" : " answers")}</h2>
         {question.answer_count > 1 && <nav aria-label="Sort answers" className="thread-sort">
-          <Link href={currentPath + "#answers"} aria-current={!newest ? "page" : undefined}>Most helpful</Link>
+          <Link href={currentPath + "#answers"} aria-current={!newest ? "page" : undefined}>Recommended</Link>
           <Link href={currentPath + "?sort=newest#answers"} aria-current={newest ? "page" : undefined}>Newest</Link>
         </nav>}
       </header>
@@ -138,13 +158,14 @@ export default async function QuestionPage({ params, searchParams }: Props) {
           {review && <details className="thread-options"><summary>Review details</summary><p className="muted">Recorded {dateLabel(review.reviewed_at)} · due {dateLabel(review.due_at)}</p><p className="question-body">{review.notes}</p></details>}
           <div className="thread-actions">
             {member && !isOwn ? <ActionForm action={questionAction.bind(null, { ...target, type: "vote", answer: answer.id, enabled: !voted })} submit={<><ThumbsUp size={15} /> Helpful · {answer.helpful_count}</>} pressed={voted} compact variant="ghost" /> : <span className="thread-count">{answer.helpful_count} helpful</span>}
-            {author && !isOwn && <ActionForm action={questionAction.bind(null, { ...target, type: "accept", answer: isAccepted ? null : answer.id })} submit={isAccepted ? "Undo acceptance" : "Accept answer"} compact />}
+            {(author || admin?.data === true) && answer.author_id !== question.author_id && <ActionForm action={questionAction.bind(null, { ...target, type: "accept", answer: isAccepted ? null : answer.id })} submit={isAccepted ? "Undo acceptance" : "Accept answer"} compact />}
             {member && <Report question={question} answer={answer} />}
           </div>
           {isOwn && <details className="disclosure thread-options"><summary>Edit answer</summary><AnswerEditor question={question} answer={answer} links={links} /></details>}
+          <ThreadComments comments={comments.filter(({ answer_id }) => answer_id === answer.id)} profiles={profiles} question={question} answer={answer.id} signedIn={!!member} />
         </article>;
       })}</div>
-      <div className="pagination">{page > 0 && <Link className="text-link" href={answerPage(page - 1)}>Previous answers</Link>}{answerList.data.length === 20 && page < 1000 && <Link className="text-link" href={answerPage(page + 1)}>More answers</Link>}</div>
+      <div className="pagination">{page > 0 && <Link className="text-link" href={answerPage(page - 1)}>Previous answers</Link>}{answerList.data.length > 20 && page < 1000 && <Link className="text-link" href={answerPage(page + 1)}>More answers</Link>}</div>
     </section>
   </div>;
 }

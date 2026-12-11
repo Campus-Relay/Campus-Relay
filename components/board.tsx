@@ -6,8 +6,9 @@ import { directory, one, readPage, searchQuestions, topicDirectory, type Questio
 import { relativeDate } from "@/lib/community";
 import { statuses } from "@/lib/catalog";
 import { LiveRefresh } from "@/components/live-refresh";
+import { ProfileBadges } from "@/components/profile-badges";
 import { backendConfigured } from "@/lib/supabase/config";
-import { session } from "@/lib/supabase/server";
+import { database, session } from "@/lib/supabase/server";
 
 const views = [
   { id: "", label: "All discussions" }, { id: "open", label: "Unanswered" },
@@ -15,7 +16,7 @@ const views = [
 ];
 
 export async function Board({ params }: { params: Record<string, string | string[] | undefined> }) {
-  const [universities, topics, member] = await Promise.all([directory(), topicDirectory(), session()]);
+  const [universities, topics, member, db] = await Promise.all([directory(), topicDirectory(), session(), database()]);
   const query = one(params.q).trim().slice(0, 150);
   const topic = topics.find((entry) => entry.slug === one(params.topic))?.slug;
   const university = universities.find((entry) => entry.slug === one(params.university));
@@ -33,6 +34,9 @@ export async function Board({ params }: { params: Record<string, string | string
   const matched = member && items.length ? await member.db.from("notifications").select("question_id")
     .eq("kind", "matched_question").in("question_id", items.map(({ id }) => id)) : null;
   const matches = new Set((matched?.data ?? []).map(({ question_id }) => question_id));
+  const authorIds = [...new Set(items.flatMap(({ author_id }) => author_id ? [author_id] : []))];
+  const { data: profiles } = db && authorIds.length ? await db.from("profiles").select("id,display_name,profile_badges(badge)").in("id", authorIds) : { data: [] };
+  const authors = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
   const universityNames = new Map(universities.map(({ id, name }) => [id, name]));
   const topicNames = new Map(topics.map(({ slug, name }) => [slug, name]));
   const section = views.find(({ id }) => id === (status ?? ""))?.label;
@@ -41,6 +45,7 @@ export async function Board({ params }: { params: Record<string, string | string
 
   function row(question: Question) {
     const campus = question.university_id && universityNames.get(question.university_id);
+    const author = question.author_id ? authors.get(question.author_id) : undefined;
     return <li key={question.id}>
       <Link href={"/q/" + question.slug} className="board-row">
         <div className="board-row-copy">
@@ -48,6 +53,7 @@ export async function Board({ params }: { params: Record<string, string | string
           <h3>{question.title}</h3>
           <p className="board-row-excerpt">{question.body}</p>
           <div className="board-row-details"><StatusPill status={question.status} /><time dateTime={question.created_at}>{relativeDate(question.created_at)}</time>
+            {author && <><span>{author.display_name}</span><ProfileBadges badges={author.profile_badges.map(({ badge }) => badge)} /></>}
             {matches.has(question.id) && <span className="badge">Matched to you</span>}</div>
         </div>
         <div className="board-row-stats">

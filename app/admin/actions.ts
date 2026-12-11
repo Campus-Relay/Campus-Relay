@@ -1,0 +1,81 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/access";
+import { badgeLabels } from "@/lib/badges";
+
+type State = { error?: string; success?: string };
+const reason = z.string().trim().min(5).max(2000);
+const id = z.uuid();
+const field = (form: FormData, key: string) => String(form.get(key) ?? "");
+function finish(error: { message: string } | null, success: string): State {
+  if (error) {
+    const safe = /^(Content unavailable|Approve the parent|Account unavailable|You cannot change your own access|This user has not created a profile|Directory entry unavailable|Check the title)/;
+    return { error: safe.test(error.message) ? error.message : "Couldn’t save the change. Check the fields and try again." };
+  }
+  revalidatePath("/", "layout");
+  return { success };
+}
+
+export async function reviewContent(_: State, form: FormData): Promise<State> {
+  const { db } = await requireAdmin();
+  const target = id.safeParse(field(form, "target"));
+  const item = field(form, "item");
+  const decision = field(form, "decision");
+  const note = reason.safeParse(field(form, "reason"));
+  const title = field(form, "title").trim();
+  const body = field(form, "body").trim();
+  const minimum = item === "question" ? 30 : item === "answer" ? 20 : 3;
+  const maximum = item === "question" ? 5000 : item === "answer" ? 7000 : 2000;
+  if (!target.success || !note.success || !["question", "answer", "comment"].includes(item) ||
+    !["edit", "approved", "rejected"].includes(decision) || body.length < minimum || body.length > maximum ||
+    (item === "question" && (title.length < 12 || title.length > 150))) return { error: "Check the content lengths and enter an audit reason of at least five characters." };
+  const { error } = await db.rpc("relay_admin_content", { target: target.data, item, decision, title_value: item === "question" ? title : null, body_value: body, reason_value: note.data });
+  return finish(error, decision === "approved" ? "Content approved." : decision === "rejected" ? "Content rejected." : "Edits saved.");
+}
+
+export async function manageAccount(_: State, form: FormData): Promise<State> {
+  const { db } = await requireAdmin();
+  const target = id.safeParse(field(form, "target"));
+  const note = reason.safeParse(field(form, "reason"));
+  const operation = field(form, "operation");
+  const value = field(form, "value");
+  if (!target.success || !note.success || !["role", "suspend", "restore", "grant_badge", "revoke_badge"].includes(operation)
+    || (operation === "role" && !["user", "guide", "admin"].includes(value))
+    || ((operation === "grant_badge" || operation === "revoke_badge") && !Object.hasOwn(badgeLabels, value))) {
+    return { error: "Select a valid account action and provide an audit reason." };
+  }
+  const { error } = await db.rpc("relay_admin_user", { target: target.data, operation, value_text: value, reason_value: note.data });
+  return finish(error, "Account updated.");
+}
+
+export async function deleteAccount(_: State, form: FormData): Promise<State> {
+  const { db } = await requireAdmin();
+  const target = id.safeParse(field(form, "target"));
+  const note = reason.safeParse(field(form, "reason"));
+  const confirmation = field(form, "confirmation").trim();
+  if (!target.success || !note.success || confirmation !== target.data) return { error: "Type the exact account ID and provide an audit reason." };
+  const { error } = await db.rpc("relay_admin_delete_user", { target: target.data, confirmation, reason_value: note.data });
+  return finish(error, "Account deleted.");
+}
+
+export async function manageDirectory(_: State, form: FormData): Promise<State> {
+  const { db } = await requireAdmin();
+  const item = field(form, "item");
+  const operation = field(form, "operation");
+  const key = field(form, "slug").trim().toLowerCase();
+  const name = field(form, "name").trim();
+  const detail = field(form, "detail").trim();
+  const url = field(form, "url").trim();
+  const body = field(form, "body").trim();
+  const link = URL.parse(url);
+  if (!["university", "resource", "article"].includes(item) || !["save", "archive", "restore"].includes(operation)
+    || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key) || key.length > 80) return { error: "Enter a valid slug and action." };
+  if (operation === "save" && (name.length < (item === "article" ? 5 : 2) || name.length > 150
+    || (item !== "article" && (!link || link.protocol !== "https:" || link.username || link.password || url.length > 2048 || detail.length < 2 || detail.length > 200))
+    || (item === "article" && (body.length < 20 || body.length > 12000))
+    || (item === "resource" && (body.length < 3 || body.length > 2000)))) return { error: "Check the title, text, and HTTPS link." };
+  const { error } = await db.rpc("relay_admin_directory", { item, key_value: key, operation, name_value: name, detail_value: detail, url_value: url, body_value: body });
+  return finish(error, "Directory updated.");
+}

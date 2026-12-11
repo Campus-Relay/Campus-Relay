@@ -8,7 +8,7 @@ export type Question = {
   primary_topic: string; university_id: string | null; answer_count: number; helpful_count: number;
   accepted_answer_id: string | null; created_at: string; updated_at: string;
 };
-export type Profile = { id: string; username: string; display_name: string; bio: string; university_id: string | null };
+export type Profile = { id: string; username: string; display_name: string; bio: string; university_id: string | null; profile_badges?: { badge: string }[] };
 export type Answer = {
   id: string; question_id: string; body: string; author_id: string | null; created_at: string; updated_at: string;
   answer_type: "personal_experience" | "general_information" | "policy_claim"; helpful_count: number;
@@ -23,7 +23,7 @@ export const answerFields = "id,question_id,body,author_id,created_at,updated_at
 export const directory = cache(async (): Promise<University[]> => {
   const db = await database();
   if (!db) return universities.map((entry) => ({ ...entry, id: null }));
-  const { data, error } = await db.from("universities").select("id,slug,name,location,website").order("name").limit(100);
+  const { data, error } = await db.from("universities").select("id,slug,name,location,website").is("archived_at", null).order("name").limit(100);
   if (error) throw new Error("Could not load universities");
   return data.map((entry) => {
     const brand = universities.find((item) => item.slug === entry.slug);
@@ -42,7 +42,7 @@ export const topicDirectory = cache(async () => {
 export const officialResources = cache(async () => {
   const db = await database();
   if (!db) return resources;
-  const { data, error } = await db.from("official_resources").select("slug,provider,name,description,url,checked_on").order("name").limit(100);
+  const { data, error } = await db.from("official_resources").select("slug,provider,name,description,url,checked_on").is("archived_at", null).not("checked_on", "is", null).order("name").limit(100);
   if (error) throw new Error("Could not load official resources");
   return data;
 });
@@ -68,7 +68,7 @@ export const ownProfile = cache(async () => {
 export async function getQuestion(slug: string) {
   const db = await database();
   if (!db || slug.length > 105) return null;
-  const { data, error } = await db.from("questions").select(questionFields).eq("slug", slug).is("hidden_at", null).is("deleted_at", null).maybeSingle();
+  const { data, error } = await db.from("questions").select(questionFields).eq("slug", slug).eq("moderation_status", "approved").is("hidden_at", null).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the question");
   return data as Question | null;
 }

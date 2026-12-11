@@ -10,10 +10,10 @@ const config: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-    ] }, { source: "/auth/:path*", headers: [
+    ] }, ...["/auth/:path*", "/admin/:path*"].map((source) => ({ source, headers: [
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
-    ] }];
+    ] }))];
   },
 };
 
