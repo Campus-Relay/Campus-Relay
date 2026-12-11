@@ -90,6 +90,13 @@ export function rankGuides(question: MatchQuestion, candidates: CandidateGuide[]
     .map(({ guide }) => guide);
 }
 
+const warnedCalls = new Set<string>();
+function warnAI(message: string) {
+  if (warnedCalls.has(message)) return;
+  warnedCalls.add(message);
+  console.warn(message);
+}
+
 async function callDeepSeekJson<T>(
   systemPrompt: string,
   userPrompt: string,
@@ -118,18 +125,93 @@ async function callDeepSeekJson<T>(
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      warnAI(`DeepSeek request failed: HTTP ${response.status}. Check DEEPSEEK_API_KEY and your DeepSeek balance.`);
+      return null;
+    }
     const payload = (await response.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const raw = payload.choices?.[0]?.message?.content;
-    if (!raw) return null;
+    if (!raw) {
+      warnAI("DeepSeek returned an empty message.");
+      return null;
+    }
     // Some providers wrap JSON in a markdown fence even when a JSON object is requested.
     const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
-    const parsed = schema.safeParse(JSON.parse(cleaned));
+    const parsed = schema.safeParse(safeJson(cleaned));
+    if (!parsed.success) warnAI(`DeepSeek returned an unusable reply: ${cleaned.slice(0, 200)}`);
     return parsed.success ? parsed.data : null;
+  } catch (error) {
+    warnAI(`DeepSeek request failed: ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown error"}.`);
+    return null;
+  }
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
   } catch {
     return null;
+  }
+}
+
+/** Reports in plain data why automated moderation may not run, for the admin health check. */
+export async function diagnoseAI(timeoutMs = 12000) {
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  if (!apiKey) {
+    return { configured: false, ok: false as const, error: "DEEPSEEK_API_KEY is not set in this deployment." };
+  }
+  const started = Date.now();
+  try {
+    const response = await fetch(deepseekUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: deepseekModel,
+        temperature: 0.1,
+        max_tokens: 120,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: MODERATION_SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: "Item type: comment\n<submission>\nBody: Thanks, this helped me with my student pass renewal.\n</submission>",
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const ms = Date.now() - started;
+    if (!response.ok) {
+      return {
+        configured: true,
+        ok: false as const,
+        status: response.status,
+        ms,
+        error: (await response.text()).slice(0, 300),
+      };
+    }
+    const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const raw = payload.choices?.[0]?.message?.content?.trim() ?? "";
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+    const parsed = moderationSchema.safeParse(safeJson(cleaned));
+    return {
+      configured: true,
+      ok: parsed.success,
+      status: response.status,
+      ms,
+      decision: parsed.success ? parsed.data.decision : undefined,
+      reply: parsed.success ? undefined : cleaned.slice(0, 300),
+      error: parsed.success ? undefined : "Reply did not match the moderation format.",
+    };
+  } catch (error) {
+    return {
+      configured: true,
+      ok: false as const,
+      ms: Date.now() - started,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : "Unknown network error.",
+    };
   }
 }
 
