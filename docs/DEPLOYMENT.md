@@ -79,3 +79,9 @@ Use **Admin → Overview → Publish missing starters** to publish the reviewed 
 Apply the migrations through `202612110010` before deploying this version. Set `DEEPSEEK_API_KEY` and either `SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY` as server-only Vercel variables. Redeploy after updating the variables. Moderation uses the current `deepseek-flash` endpoint and retains items for human review when the provider cannot decide. Guide selection falls back to deterministic scoring when the provider is unavailable.
 
 Use **Admin → Overview → Check AI health** to confirm that the deployed provider and Supabase RPCs are reachable. **Recheck with AI** in the pending queue checks a single saved submission. Guide emails require `RESEND_API_KEY` and a verified sender. The scheduled reminder endpoint uses `CRON_SECRET`. [DeepSeek API model documentation](https://api-docs.deepseek.com/)
+
+## Campus reports and resource categories
+
+Apply migrations through `202612110012` before deploying the directory update. The resource migration keeps the six existing links and adds the housing and transport entries.
+
+Campus reports use the same server-only DeepSeek and Supabase credentials as moderation. The first directory visit with a configured provider schedules one background generation attempt per source-backed campus. Supabase keeps the result and timestamp and prevents duplicate provider calls across concurrent visits. Start with the source notes while generation runs. **Admin → Site content → Universities → Refresh AI report** retries a failed attempt or replaces an existing report. Review the linked fees and intake evidence in `lib/campus-evidence.ts` before refreshing source-backed reports after university schedules change.

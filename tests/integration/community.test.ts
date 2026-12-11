@@ -71,6 +71,47 @@ beforeAll(async () => {
 afterAll(async () => { await db?.close(); });
 
 describe("real SQL migration, data integrity and RLS", () => {
+  it("exposes resource categories but reserves category changes for admins", async () => {
+    const resources = () => db.query("select category, count(*)::int as total from public.official_resources group by category order by category");
+    expect((await as(null, resources)).rows).toEqual([
+      { category: "housing", total: 5 }, { category: "transport", total: 5 }, { category: "visas", total: 6 },
+    ]);
+    const write = () => db.query("select public.relay_admin_save_resource('example-resource','Example Resource','Provider','https://example.org/resource','Directory test description','housing')");
+    await expect(as(author, write)).rejects.toThrow(/Administrator access required/);
+    await as(moderator, write);
+    const row = await as(null, () => db.query("select category from public.official_resources where slug='example-resource'"));
+    expect(row.rows).toEqual([{ category: "housing" }]);
+  });
+
+  it("caches one university generation, keeps old data on a failed refresh and hides archived reports", async () => {
+    const claim = (refresh: boolean) => db.query<{ token: string | null }>(
+      "select public.relay_claim_university_report($1,$2) as token", [campus, refresh],
+    );
+    const finish = (token: string, overview: string | null, report: object | null) => db.query<{ saved: boolean }>(
+      "select public.relay_finish_university_report($1,$2,$3,$4::jsonb) as saved",
+      [campus, token, overview, report ? JSON.stringify(report) : null],
+    );
+    await expect(as(author, () => claim(false))).rejects.toThrow(/permission denied/);
+    const token = (await claim(false)).rows[0].token!;
+    expect(token).toBeTruthy();
+    expect((await claim(false)).rows[0].token).toBeNull();
+    expect((await claim(true)).rows[0].token).toBeNull();
+    const overview = "The campus offers practical options for international students.";
+    const report = { admissions: "Review the admissions source for programme requirements.", courses: "Compare the named course options before you shortlist.", campusLife: "Compare how long it takes to reach campus from available housing." };
+    expect((await finish(unconfirmed, overview, report)).rows).toEqual([{ saved: false }]);
+    expect((await finish(token, overview, report)).rows).toEqual([{ saved: true }]);
+    const read = () => db.query("select overview,report from public.university_ai_reports where university_id=$1", [campus]);
+    expect((await as(null, read)).rows).toEqual([{ overview, report }]);
+    await expect(as(null, () => db.query("select generation_token from public.university_ai_reports"))).rejects.toThrow(/permission denied/);
+    expect((await claim(false)).rows[0].token).toBeNull();
+    const refresh = (await claim(true)).rows[0].token!;
+    expect((await finish(refresh, null, null)).rows).toEqual([{ saved: true }]);
+    expect((await as(null, read)).rows).toEqual([{ overview, report }]);
+    await db.query("update public.universities set archived_at=now() where id=$1", [campus]);
+    expect((await as(null, read)).rows).toEqual([]);
+    await db.query("update public.universities set archived_at=null where id=$1", [campus]);
+  });
+
   it("creates a public open question and notifies the best eligible guide exactly once", async () => {
     question = await ask("Where can I find housing near campus?");
     another = await ask("Where can students find campus transport?");

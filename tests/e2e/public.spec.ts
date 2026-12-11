@@ -19,8 +19,17 @@ test("the public directory and official resources are browsable", async ({ page 
   await page.getByRole("link", { name: /INTI International University/ }).click();
   await expect(page.getByRole("heading", { name: "INTI International University" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Official website/ })).toHaveAttribute("href", /newinti\.edu\.my/);
+  await expect(page.getByRole("heading", { name: "Estimated tuition fees" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Ask a question about INTI/ })).toHaveAttribute("href", "/ask?university=inti");
   await page.goto("/resources");
   await expect(page.getByRole("link", { name: /Student visa portal/ })).toHaveAttribute("href", /visa\.educationmalaysia\.gov\.my/);
+  const filters = page.getByRole("navigation", { name: "Resource categories" });
+  await filters.getByRole("link", { name: "Housing & Rentals" }).click();
+  await expect(page.getByRole("link", { name: /PropertyGuru Malaysia/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Visas & Immigration" })).toHaveCount(0);
+  await filters.getByRole("link", { name: "Car Rentals & Transport" }).click();
+  await expect(page.getByRole("link", { name: /Klook Car Rentals/ })).toBeVisible();
+  await expect(page.getByText("Service ended", { exact: true })).toBeVisible();
 });
 
 test("visitors can ask anonymously and still reach sign-in", async ({ page }) => {

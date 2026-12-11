@@ -99,11 +99,12 @@ function warnAI(message: string) {
 
 type DeepSeekResult<T> = { ok: true; data: T } | { ok: false; status?: number; error: string };
 
-async function callDeepSeekJson<T>(
+export async function callDeepSeekJson<T>(
   systemPrompt: string,
   userPrompt: string,
   schema: z.ZodType<T>,
   timeoutMs = 7000,
+  maxTokens = 450,
 ): Promise<DeepSeekResult<T>> {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   if (!apiKey) return { ok: false, error: "DEEPSEEK_API_KEY is missing." };
@@ -119,7 +120,7 @@ async function callDeepSeekJson<T>(
         model: deepseekModel,
         thinking: { type: "disabled" },
         temperature: 0.1,
-        max_tokens: 450,
+        max_tokens: maxTokens,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },

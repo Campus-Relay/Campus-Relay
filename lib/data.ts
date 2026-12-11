@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { database, session } from "@/lib/supabase/server";
 import { topics, universities, resources, statuses } from "@/lib/catalog";
+import { extraResources, type OfficialResource } from "@/lib/resources";
 
 export type Status = keyof typeof statuses;
 export type Question = {
@@ -40,10 +41,10 @@ export const topicDirectory = cache(async () => {
   return data;
 });
 
-export const officialResources = cache(async () => {
+export const officialResources = cache(async (): Promise<OfficialResource[]> => {
   const db = await database();
-  if (!db) return resources;
-  const { data, error } = await db.from("official_resources").select("slug,provider,name,description,url,checked_on").is("archived_at", null).not("checked_on", "is", null).order("name").limit(100);
+  if (!db) return [...resources.map((entry) => ({ ...entry, category: "visas" as const })), ...extraResources];
+  const { data, error } = await db.from("official_resources").select("slug,provider,name,description,url,category,checked_on").is("archived_at", null).not("checked_on", "is", null).order("name").limit(100);
   if (error) throw new Error("Could not load official resources");
   return data;
 });

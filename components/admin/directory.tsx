@@ -1,17 +1,19 @@
 import Link from "next/link";
-import { manageDirectory } from "@/app/admin/actions";
+import { manageDirectory, refreshUniversityReport } from "@/app/admin/actions";
 import { ActionForm } from "@/components/action-form";
 import { Empty } from "@/components/shared";
 import { one, readPage } from "@/lib/data";
+import { resourceCategories, type ResourceCategory } from "@/lib/resources";
+import { campusEvidence } from "@/lib/campus-evidence";
 import type { AdminDb, AdminParams } from "./types";
 
 const directories = [
   { id: "university", label: "Universities", table: "universities", columns: "slug, name, location, website, archived_at" },
   { id: "article", label: "Knowledge articles", table: "knowledge_articles", columns: "slug, title, body, archived_at" },
-  { id: "resource", label: "Official resources", table: "official_resources", columns: "slug, name, provider, url, description, archived_at" },
+  { id: "resource", label: "Official resources", table: "official_resources", columns: "slug, name, provider, url, description, category, archived_at" },
 ] as const;
 type Directory = typeof directories[number];
-type Entry = { slug: string; name?: string; title?: string; location?: string; provider?: string; website?: string; url?: string; body?: string; description?: string; archived_at?: string | null };
+type Entry = { slug: string; name?: string; title?: string; location?: string; provider?: string; website?: string; url?: string; body?: string; description?: string; category?: ResourceCategory; archived_at?: string | null };
 
 function DirectoryForm({ kind, entry }: { kind: Directory; entry?: Entry }) {
   return <ActionForm action={manageDirectory} submit={entry ? "Save changes" : "Create entry"}>
@@ -24,6 +26,9 @@ function DirectoryForm({ kind, entry }: { kind: Directory; entry?: Entry }) {
       <label className="field">Official HTTPS URL<input type="url" name="url" defaultValue={entry?.website ?? entry?.url} required maxLength={2048} /></label>
     </div>}
     {kind.id !== "university" && <label className="field">{kind.id === "article" ? "Article text" : "Summary"}<textarea name="body" defaultValue={entry?.body ?? entry?.description} rows={5} required maxLength={kind.id === "article" ? 12000 : 2000} /></label>}
+    {kind.id === "resource" && <label className="field">Category<select name="category" defaultValue={entry?.category ?? "visas"}>
+      {resourceCategories.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+    </select></label>}
   </ActionForm>;
 }
 
@@ -44,7 +49,10 @@ export async function AdminDirectory({ db, params }: { db: AdminDb; params: Admi
       <details className="disclosure"><summary>Edit entry</summary><DirectoryForm kind={kind} entry={entry} /></details>
       <div className="row-actions"><ActionForm action={manageDirectory} submit={entry.archived_at ? "Restore entry" : "Archive entry"} compact>
         <input type="hidden" name="item" value={kind.id} /><input type="hidden" name="operation" value={entry.archived_at ? "restore" : "archive"} /><input type="hidden" name="slug" value={entry.slug} />
-      </ActionForm></div>
+      </ActionForm>
+        {kind.id === "university" && !entry.archived_at && Object.hasOwn(campusEvidence, entry.slug) &&
+          <ActionForm action={refreshUniversityReport.bind(null, entry.slug)} submit="Refresh AI report" pendingLabel="Updating campus report…" variant="outline" />}
+      </div>
     </article>)}
     <div className="pagination">{page > 0 && <Link className="text-link" href={href(kind.id,page - 1)}>Previous page</Link>}{entries.length > 20 && <Link className="text-link" href={href(kind.id,page + 1)}>Next page</Link>}</div>
   </section>;

@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/access";
 import { badgeLabels } from "@/lib/badges";
+import { resourceCategories } from "@/lib/resources";
+import { directory } from "@/lib/data";
+import { generateUniversityReport } from "@/lib/university-reports";
 import { notifyExistingQuestionMatchesByEmail, processSubmittedAnswer, processSubmittedComment, processSubmittedQuestion } from "@/lib/moderation-pipeline";
 import starterDiscussions from "@/content/starter-discussions.json";
 
@@ -122,6 +125,27 @@ export async function manageDirectory(_: State, form: FormData): Promise<State> 
     || (item !== "article" && (!link || link.protocol !== "https:" || link.username || link.password || url.length > 2048 || detail.length < 2 || detail.length > 200))
     || (item === "article" && (body.length < 20 || body.length > 12000))
     || (item === "resource" && (body.length < 3 || body.length > 2000)))) return { error: "Check the title, text, and HTTPS link." };
+  if (item === "resource" && operation === "save") {
+    const category = resourceCategories.find(({ id }) => id === field(form, "category"))?.id;
+    if (!category) return { error: "Select a resource category." };
+    const { error } = await db.rpc("relay_admin_save_resource", {
+      key_value: key, name_value: name, provider_value: detail, url_value: url, description_value: body, category_value: category,
+    });
+    return finish(error, "Resource updated.");
+  }
   const { error } = await db.rpc("relay_admin_directory", { item, key_value: key, operation, name_value: name, detail_value: detail, url_value: url, body_value: body });
   return finish(error, "Directory updated.");
+}
+
+export async function refreshUniversityReport(slug: string): Promise<State> {
+  await requireAdmin();
+  const university = (await directory()).find((entry) => entry.slug === slug);
+  if (!university) return { error: "University unavailable." };
+  const result = await generateUniversityReport(university, true);
+  if (result === "unavailable") return { error: "Campus evidence or the server AI connection is unavailable." };
+  if (result === "busy") return { success: "A report refresh is already in progress." };
+  if (result === "failed") return { error: "Couldn’t refresh the report. Check AI health and try again." };
+  revalidatePath("/universities");
+  revalidatePath("/universities/" + slug);
+  return finish(null, "Campus report refreshed.");
 }

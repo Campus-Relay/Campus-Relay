@@ -6,8 +6,8 @@ import { askAnonymousQuestion, askQuestion } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import type { University } from "@/lib/data";
 
-export function QuestionComposer({ universities, topics, anonymous = false }: {
-  universities: University[]; topics: { slug: string; name: string }[]; anonymous?: boolean;
+export function QuestionComposer({ universities, topics, anonymous = false, universityId = "" }: {
+  universities: University[]; topics: { slug: string; name: string }[]; anonymous?: boolean; universityId?: string;
 }) {
   const [title, setTitle] = useState("");
   const [suggestions, setSuggestions] = useState<{ title: string; slug: string }[]>([]);
@@ -30,7 +30,7 @@ export function QuestionComposer({ universities, topics, anonymous = false }: {
     <label className="field">Description<textarea name="body" required minLength={30} maxLength={5000} rows={7} placeholder="Add enough context for someone to help." /></label>
     <div className="form-grid">
       <label className="field">Topic<select name="topic" defaultValue="" required><option value="" disabled>Choose a topic</option>{topics.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-      <label className="field">University (optional)<select name="university"><option value="">Any university</option>{universities.filter(({ id }) => id).map((entry) => <option key={entry.slug} value={entry.id!}>{entry.name}</option>)}</select></label>
+      <label className="field">University (optional)<select name="university" defaultValue={universityId}><option value="">Any university</option>{universities.filter(({ id }) => id).map((entry) => <option key={entry.slug} value={entry.id!}>{entry.name}</option>)}</select></label>
     </div>
     <fieldset><legend>Additional topics (up to 4)</legend><div className="checkbox-grid">{topics.map((item) => <label className="checkbox" key={item.slug}><input type="checkbox" name="extra" value={item.slug} />{item.name}</label>)}</div></fieldset>
     <label className="field">Answer language (optional)<input name="language" maxLength={20} placeholder="English" /></label>
