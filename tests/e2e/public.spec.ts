@@ -110,3 +110,32 @@ test("unopened verification links wait for the user's confirmation", async ({ pa
   await expect(page.getByRole("button", { name: "Confirm and continue" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
 });
+
+test("university comparison persists, caps selection, and opens a shareable matrix", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("campusrelay-tour-v1", "1"));
+  await page.goto("/universities");
+  const controls = page.getByRole("button", { name: /^Compare / });
+  await expect(controls.first()).toBeEnabled();
+  await controls.first().press("Enter");
+  await expect(controls.first()).toHaveAttribute("aria-pressed", "true");
+  const dock = page.getByRole("complementary", { name: /Compare campuses/ });
+  await expect(dock.getByRole("button", { name: "Compare now (1)" })).toBeDisabled();
+  await controls.nth(1).click();
+  await controls.nth(2).click();
+  await controls.nth(3).click();
+  await expect(controls.nth(3)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Three campuses selected. Remove one to add another.")).toBeAttached();
+  await page.reload();
+  await expect(dock.getByRole("link", { name: "Compare now (3)" })).toBeVisible();
+  await dock.getByRole("button", { name: /^Remove/ }).first().click();
+  await dock.getByRole("link", { name: "Compare now (2)" }).click();
+  await expect(page).toHaveURL(/\/universities\/compare\?campuses=/);
+  await expect(page.getByRole("table").locator("thead").getByRole("columnheader")).toHaveCount(3);
+  await expect(page.getByRole("rowheader", { name: "Undergraduate" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const matrix = page.getByRole("region", { name: /University comparison matrix/ });
+  await matrix.focus();
+  await expect(matrix).toBeFocused();
+  expect(await matrix.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

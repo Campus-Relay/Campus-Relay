@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, BookOpen, CalendarDays, MapPin, Plus, Wallet } from "lucide-react";
+import { CompareDock, CompareToggle } from "@/components/university-comparison";
 import { CampusVisual } from "@/components/campus-visual";
 import { Empty, QuestionCard, SectionHeading } from "@/components/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export default async function UniversityHub({ params, searchParams }: Props) {
       <div className="campus-hero-body">
         <div className="campus-hero-heading">
           <div><h1 id="campus-title">{campus.name}</h1><p className="campus-location"><MapPin size={15} aria-hidden="true" />{campus.location}</p></div>
-          <a href={campus.website} className={buttonVariants({ variant: "outline" })} target="_blank" rel="noopener noreferrer">Official website <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <div className="compare-campus-actions"><CompareToggle campus={campus} validSlugs={universities.map(({ slug }) => slug)} /><a href={campus.website} className={buttonVariants({ variant: "outline" })} target="_blank" rel="noopener noreferrer">Official website <ArrowUpRight size={16} aria-hidden="true" /></a></div>
         </div>
         {evidence && <dl className="campus-stats">
           <div><dt>Campus</dt><dd>{evidence.badge}</dd></div>
@@ -109,5 +110,6 @@ export default async function UniversityHub({ params, searchParams }: Props) {
       <div className="grid-3 list-grid">{resolved.items.slice(0, 3).map((question) => <QuestionCard key={question.id} question={question} />)}</div>
     </section>}
     <section className="subsection"><SectionHeading title="Campus members" />{contributors?.data?.length ? <div className="stack">{contributors.data.map((profile) => <Link className="card list-row" key={profile.username} href={"/u/" + profile.username}>{profile.display_name} <ArrowUpRight size={16} aria-hidden="true" /></Link>)}</div> : <Empty title={db ? "No campus members to display" : "Campus member profiles are currently unavailable"} compact />}</section>
+    <CompareDock campuses={universities} />
   </>;
 }
