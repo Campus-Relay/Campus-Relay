@@ -40,7 +40,7 @@ function Report({ question, answer }: { question: Question; answer?: Answer }) {
 }
 
 function AnswerEditor({ question, answer, links = [] }: { question: Question; answer?: Answer; links?: string[] }) {
-  return <ActionForm action={saveAnswer.bind(null, { id: question.id, slug: question.slug }, answer?.id ?? null)} submit={answer ? "Save answer" : "Post answer"} pendingLabel="Saving your answer…" resetAfterSuccess={!answer}>
+  return <ActionForm action={saveAnswer.bind(null, { id: question.id, slug: question.slug }, answer?.id ?? null)} submit={answer ? "Save answer" : "Post answer"} pendingLabel="Checking your answer…" resetAfterSuccess={!answer}>
     <label className="field"><span className="sr-only">Your answer</span><textarea name="body" required minLength={20} maxLength={7000} rows={4} defaultValue={answer?.body} placeholder="Share what helped you…" /></label>
     <details className="thread-options" open={answer ? true : undefined}>
       <summary>Information type and sources</summary>
@@ -60,7 +60,7 @@ function ThreadComments({ comments, profiles, question, answer, signedIn }: {
     {comments.map((comment) => <article key={comment.id} className="thread-comment">
       <Byline profile={profiles.get(comment.author_id ?? "")} posted={comment.created_at} /><p className="question-body">{comment.body}</p>
     </article>)}
-    {signedIn && <ActionForm action={submitComment.bind(null, { id: question.id, slug: question.slug }, answer)} submit="Submit comment" resetAfterSuccess>
+    {signedIn && <ActionForm action={submitComment.bind(null, { id: question.id, slug: question.slug }, answer)} submit="Submit comment" pendingLabel="Checking your comment…" resetAfterSuccess>
       <label className="field">Comment<textarea name="body" required minLength={3} maxLength={2000} rows={2} /></label>
     </ActionForm>}
   </details>;

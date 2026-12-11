@@ -1,4 +1,4 @@
-import { aiConfigured, moderateWithAI, selectGuidesWithAI, type CandidateGuide } from "@/lib/ai";
+import { aiConfigured, moderateWithAI, rankGuides, selectGuidesWithAI, type CandidateGuide } from "@/lib/ai";
 import { topics } from "@/lib/catalog";
 import { sendGuideMatchEmail } from "@/lib/email";
 import { serviceDatabase } from "@/lib/supabase/service";
@@ -21,6 +21,23 @@ function topicLabel(slug: string) {
   return topics.find((item) => item.slug === slug)?.name ?? slug;
 }
 
+const warned = new Set<string>();
+function warnOnce(message: string) {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(message);
+}
+
+/** Explains in one line why automated publishing is off, for the server logs. */
+function warnIfUnavailable(adminDb: unknown) {
+  if (!process.env.DEEPSEEK_API_KEY?.trim()) {
+    warnOnce("AI moderation is off: set DEEPSEEK_API_KEY in the deployment environment.");
+  }
+  if (!adminDb) {
+    warnOnce("AI moderation is off: set SUPABASE_SERVICE_ROLE_KEY in the deployment environment.");
+  }
+}
+
 export async function matchAndNotifyGuides(
   questionId: string,
   options: { slots?: number; allowEscalation?: boolean } = {},
@@ -41,9 +58,10 @@ export async function matchAndNotifyGuides(
     return { notified: 0, emailsSent: 0 };
   }
 
+  // Rank in the app too, so a slow or unavailable AI call still picks the best fit.
   const { selectedIds, reason } = await selectGuidesWithAI({
     question: payload.question,
-    candidates: payload.candidates,
+    candidates: rankGuides(payload.question, payload.candidates),
     slots: payload.slots,
   });
   if (!selectedIds.length) return { notified: 0, emailsSent: 0 };
@@ -143,6 +161,7 @@ export async function processSubmittedQuestion(input: {
   isAnonymous?: boolean;
 }): Promise<{ status: "approved" | "rejected" | "pending"; reason?: string }> {
   const adminDb = serviceDatabase();
+  warnIfUnavailable(adminDb);
   if (!adminDb || !aiConfigured()) {
     return { status: input.isAnonymous ? "approved" : "pending" };
   }
@@ -201,6 +220,7 @@ export async function processSubmittedAnswer(input: {
   sources: string[];
 }): Promise<{ status: "approved" | "rejected" | "pending"; reason?: string }> {
   const adminDb = serviceDatabase();
+  warnIfUnavailable(adminDb);
   if (!adminDb || !aiConfigured()) return { status: "pending" };
 
   const verdict = await moderateWithAI({
@@ -232,6 +252,7 @@ export async function processSubmittedComment(input: {
   body: string;
 }): Promise<{ status: "approved" | "rejected" | "pending"; reason?: string }> {
   const adminDb = serviceDatabase();
+  warnIfUnavailable(adminDb);
   if (!adminDb || !aiConfigured()) return { status: "pending" };
 
   const verdict = await moderateWithAI({

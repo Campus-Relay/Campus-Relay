@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { aiConfigured, moderateWithAI, selectGuidesWithAI, type CandidateGuide } from "../../lib/ai";
+import {
+  aiConfigured,
+  moderateWithAI,
+  rankGuides,
+  selectGuidesWithAI,
+  type CandidateGuide,
+} from "../../lib/ai";
 
 const sampleCandidates: CandidateGuide[] = [
   {
@@ -76,5 +82,36 @@ describe("AI moderation and matching fallbacks", () => {
     } finally {
       if (previous !== undefined) process.env.DEEPSEEK_API_KEY = previous;
     }
+  });
+
+  it("ranks the closer profile fit first when the base scores are equal", () => {
+    const ranked = rankGuides(
+      {
+        title: "EMGS visa renewal is stuck after medical screening",
+        body: "My EMGS visa renewal has been pending for weeks after the clinic uploaded my medical report.",
+        primary_topic: "visas",
+        university_name: null,
+        language: "English",
+      },
+      [
+        ...sampleCandidates,
+        {
+          user_id: "10000000-0000-4000-8000-000000000003",
+          display_name: "Guide Three",
+          bio: "I renewed my student visa and helped friends with EMGS medical screening delays.",
+          university_name: null,
+          expertise_topics: ["Visas & immigration", "EMGS"],
+          topic_helpful: 8,
+          accepted_count: 2,
+          verified_count: 1,
+          rejected_count: 0,
+          avg_reply_hours: 2,
+          followup_rate: 100,
+          badges: [],
+          sql_score: 78,
+        },
+      ],
+    );
+    expect(ranked[0].user_id).toBe("10000000-0000-4000-8000-000000000003");
   });
 });
