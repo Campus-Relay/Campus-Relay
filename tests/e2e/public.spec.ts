@@ -29,7 +29,8 @@ test("the public directory and official resources are browsable", async ({ page 
   await expect(page.getByRole("heading", { name: "Visas & Immigration" })).toHaveCount(0);
   await filters.getByRole("link", { name: "Car Rentals & Transport" }).click();
   await expect(page.getByRole("link", { name: /Klook Car Rentals/ })).toBeVisible();
-  await expect(page.getByText("Service ended", { exact: true })).toBeVisible();
+  const socar = page.getByRole("link", { name: /SOCAR Malaysia/ });
+  await expect(socar.getByText("Service ended", { exact: true })).toBeVisible();
 });
 
 test("visitors can ask anonymously and still reach sign-in", async ({ page }) => {
