@@ -29,6 +29,7 @@ export default async function AuthPage({ searchParams }: { searchParams: SearchP
     <div className="access-links">
       <p>{register ? "Already have an account?" : "New here?"} <Link className="text-link" href={toggle}>{register ? "Log in" : "Create an account"}</Link></p>
       {!register && !fromEmail && backendConfigured && <Link className="text-link" href={authPath("/auth/resend", next, guide)}>Resend confirmation email</Link>}
+      {!register && backendConfigured && process.env.EMAIL_SIGN_IN_ENABLED === "1" && <Link className="text-link" href={authPath("/auth/email-link", next)}>Email me a sign-in link</Link>}
     </div>
   </AuthPanel>;
 }

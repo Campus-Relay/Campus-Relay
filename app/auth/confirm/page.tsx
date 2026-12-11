@@ -29,8 +29,9 @@ export default async function Confirm({ searchParams }: { searchParams: SearchPa
   }));
   if (link?.type === "code") redirect(authPath("/auth/confirm/session", next, guide, { code: link.value }));
   if (link?.type !== "hash") redirect(authPath("/auth", next, guide, { notice: "email-link" }));
-  return <AuthPanel title="Confirm your email" description="One last step to finish joining CampusRelay." tone="email">
-    <ActionForm action={confirm.bind(null, link.value, next, guide)} submit="Confirm and continue" pendingLabel="Confirming…" />
+  const signingIn = one(params.intent) === "login";
+  return <AuthPanel title={signingIn ? "Log in to CampusRelay" : "Confirm your email"} description={signingIn ? "Continue to sign in with your one-time link." : "One last step to finish joining CampusRelay."} tone="email">
+    <ActionForm action={confirm.bind(null, link.value, next, guide)} submit={signingIn ? "Continue to log in" : "Confirm and continue"} pendingLabel="Confirming…" />
     <div className="access-links"><Link className="text-link" href={authPath("/auth", next, guide)}>Already confirmed? Log in</Link></div>
   </AuthPanel>;
 }

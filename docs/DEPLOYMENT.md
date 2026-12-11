@@ -25,7 +25,9 @@ Apply the launch migrations to the isolated staging Supabase project before runn
 3. Under **Authentication → Email Templates → Confirm signup**, set the link to `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`. CampusRelay supplies an allowed redirect URL with a `next` query parameter. Update any resend template using the same confirmation link. Keep email link tracking disabled for this link.
 4. Verify delivery and confirmation using a real address outside the Supabase team. Review the Auth rate limits for the chosen SMTP provider before opening registration.
 
-CampusRelay supports both the default Supabase PKCE callback and the custom token link. The default callback signs the member in when opened in the original signup browser. The custom link uses a confirmation button before consuming the token and can be opened in another browser. If a link was already used, the sign-in page offers a way to continue or resend it.
+The hosted email templates are in `supabase/templates/confirm-signup.html` and `supabase/templates/magic-link.html`. In **Authentication → Emails**, copy their HTML into **Confirm sign up** and **Magic link** respectively after SMTP is saved. Use the subjects “Confirm your CampusRelay email” and “Your CampusRelay sign-in link.” Both links require a button press in the application before consuming the token. Set the server-only Vercel variable `EMAIL_SIGN_IN_ENABLED=1` and redeploy after both templates and the sender are verified to show the passwordless sign-in option. Password sign-in remains available.
+
+For Resend, verify a sending domain such as `mail.campusrelay.online` with the exact DNS records Resend provides. In Supabase **SMTP Settings**, set the host to `smtp.resend.com`, port `465`, username `resend`, sender name `CampusRelay`, a From address on the verified sending domain, and the Resend sending key as the SMTP password. Enter the key directly in the dashboard. [Resend SMTP setup](https://resend.com/docs/send-with-smtp)
 
 [Supabase SSR Auth](https://supabase.com/docs/guides/auth/server-side/creating-a-client) · [Supabase SMTP and auth tests](https://supabase.com/docs/guides/auth/testing-auth-flows) · [Redirect configuration](https://supabase.com/docs/guides/auth/redirect-urls)
 
@@ -61,3 +63,7 @@ on conflict (user_id) do update set role=excluded.role;
 4. On the test deployment, register two accounts and assign one the Guide role. Complete onboarding and ask from the other account. Confirm that a separate public board tab updates after an admin approves the question. Have the Guide follow the notification and answer, approve the answer in the queue, then return to the first account to vote and bookmark.
 5. Report a contribution, verify the reporting account cannot read the moderation queue, then resolve the report with an admin account. Check the audit event.
 6. Verify registration mail delivery, the canonical URL, accessibility of navigation at 375px and the operator contact details in the terms and privacy notice.
+
+## Launch starter discussions
+
+Use **Admin → Overview → Publish missing starters** to publish the reviewed editorial collection. The collection contains 24 answered threads and four open prompts. The database records the publishing admin and leaves existing threads and moderation decisions in place on subsequent runs. **Admin → Overview** also provides controls for the welcome note visible to signed-in members.

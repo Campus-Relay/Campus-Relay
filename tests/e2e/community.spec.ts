@@ -70,7 +70,7 @@ for (const width of [1440, 375]) {
       await guideCard.getByRole("button", { name: "Save role" }).click();
       await expect(guideCard.getByRole("status")).toContainText("Account updated");
 
-      await viewer.goto("/board");
+      await viewer.goto("/board?tab=open");
       await expect(viewer.getByRole("status").filter({ hasText: "Live updates" })).toBeVisible({ timeout: 20000 });
       await viewer.evaluate(() => { document.body.dataset.launchFixture = "present"; });
       await author.goto("/ask");
@@ -115,3 +115,28 @@ for (const width of [1440, 375]) {
     }
   });
 }
+
+test("publishes the editorial starters from Admin and browses the Kanban board", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (location.origin !== "null") localStorage.setItem("campusrelay-tour-v1", "1");
+  });
+  await page.goto("/auth?next=%2Fadmin%3Ftab%3Doverview");
+  await page.getByLabel("Email address", { exact: true }).fill(adminEmail!);
+  await page.getByLabel("Password", { exact: true }).fill(adminPassword!);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Founder welcome" })).toBeVisible();
+  await page.getByRole("button", { name: "Publish missing starters" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Published 28 starter discussions" })).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/board");
+  for (const lane of ["Awaiting answers", "In discussion", "Resolved"]) {
+    await expect(page.getByRole("region", { name: lane, exact: true })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.getByRole("navigation", { name: "Discussion columns" }).getByRole("link", { name: "Resolved" }).click();
+  const resolved = page.getByRole("region", { name: "Resolved", exact: true });
+  await expect(resolved).toBeVisible();
+  await resolved.getByRole("link").filter({ has: page.getByRole("heading", { name: "What should I check during my first rental viewing?" }) }).click();
+  await expect(page.getByText("CampusRelay editorial", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("Accepted answer", { exact: true })).toBeVisible();
+});

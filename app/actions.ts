@@ -77,6 +77,14 @@ export async function signOut() {
   redirect("/");
 }
 
+export async function readFounderNote() {
+  const { db } = await requireMember("/notifications");
+  const { error } = await db.rpc("relay_read_founder_note");
+  if (error) throw new Error("Could not mark the welcome as read");
+  revalidatePath("/notifications");
+  revalidatePath("/dashboard");
+}
+
 export async function saveProfile(_: ActionState, form: FormData): Promise<ActionState> {
   const from = value(form, "from") === "settings" ? "/settings" : "/onboarding";
   const { db } = await requireMember(from, false);

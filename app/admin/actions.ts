@@ -4,11 +4,26 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/access";
 import { badgeLabels } from "@/lib/badges";
+import starterDiscussions from "@/content/starter-discussions.json";
 
 type State = { error?: string; success?: string };
 const reason = z.string().trim().min(5).max(2000);
 const id = z.uuid();
 const field = (form: FormData, key: string) => String(form.get(key) ?? "");
+export async function publishStarterDiscussions(): Promise<State> {
+  const { db } = await requireAdmin();
+  const { data, error } = await db.rpc("relay_admin_publish_starters", { entries: starterDiscussions });
+  return finish(error, data ? "Published " + data + " starter discussions." : "The starter collection is already present.");
+}
+
+export async function saveFounderNote(_: State, form: FormData): Promise<State> {
+  const { db } = await requireAdmin();
+  const title = z.string().trim().min(5).max(100).safeParse(field(form, "title"));
+  const body = z.string().trim().min(20).max(2000).safeParse(field(form, "body"));
+  if (!title.success || !body.success) return { error: "Check the title and message lengths." };
+  const { error } = await db.rpc("relay_admin_founder_note", { title_value: title.data, body_value: body.data });
+  return finish(error, "Welcome message updated.");
+}
 function finish(error: { message: string } | null, success: string): State {
   if (error) {
     const safe = /^(Content unavailable|Approve the parent|Account unavailable|You cannot change your own access|This user has not created a profile|Directory entry unavailable|Check the title)/;

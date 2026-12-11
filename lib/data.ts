@@ -6,19 +6,19 @@ export type Status = keyof typeof statuses;
 export type Question = {
   id: string; slug: string; title: string; body: string; status: Status; author_id: string | null;
   primary_topic: string; university_id: string | null; answer_count: number; helpful_count: number;
-  accepted_answer_id: string | null; created_at: string; updated_at: string;
+  accepted_answer_id: string | null; created_at: string; updated_at: string; editorial: boolean;
 };
 export type Profile = { id: string; username: string; display_name: string; bio: string; university_id: string | null; profile_badges?: { badge: string }[] };
 export type Answer = {
   id: string; question_id: string; body: string; author_id: string | null; created_at: string; updated_at: string;
-  answer_type: "personal_experience" | "general_information" | "policy_claim"; helpful_count: number;
+  answer_type: "personal_experience" | "general_information" | "policy_claim"; helpful_count: number; editorial: boolean;
 };
 export type University = { id: string | null; slug: string; name: string; location: string; website: string; short: string; tone: string };
 export type Filters = { query?: string; topic?: string; university?: string | null; status?: Status; sort?: string; page?: number };
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export const questionFields = "id,slug,title,body,status,author_id,primary_topic,university_id,answer_count,helpful_count,accepted_answer_id,created_at,updated_at";
-export const answerFields = "id,question_id,body,author_id,created_at,updated_at,answer_type,helpful_count";
+export const questionFields = "id,slug,title,body,status,author_id,primary_topic,university_id,answer_count,helpful_count,accepted_answer_id,created_at,updated_at,editorial";
+export const answerFields = "id,question_id,body,author_id,created_at,updated_at,answer_type,helpful_count,editorial";
 
 export const directory = cache(async (): Promise<University[]> => {
   const db = await database();

@@ -36,7 +36,7 @@ export function TopicShortcuts() {
 export function QuestionCard({ question, universities = [], matched = false }: { question: Question; universities?: University[]; matched?: boolean }) {
   const campus = universities.find((entry) => entry.id === question.university_id);
   return <article className="question-card card">
-    <div className="question-tags"><StatusPill status={question.status} />{matched && <span className="badge">Matched to you</span>}</div>
+    <div className="question-tags"><StatusPill status={question.status} />{question.editorial && <span className="badge">CampusRelay editorial</span>}{matched && <span className="badge">Matched to you</span>}</div>
     <h3><Link href={"/q/" + question.slug}>{question.title}</Link></h3>
     <p className="question-topic">{topics.find((topic) => topic.slug === question.primary_topic)?.name ?? question.primary_topic}{campus && " · " + campus.name}</p>
     <div className="question-meta"><time dateTime={question.created_at}>{relativeDate(question.created_at)}</time><span><MessageSquare size={14} />{question.answer_count} <span className="sr-only">answers</span></span><span><ThumbsUp size={14} />{question.helpful_count} <span className="sr-only">helpful votes</span></span></div>

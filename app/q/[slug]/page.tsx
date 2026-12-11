@@ -20,10 +20,10 @@ export async function generateMetadata({ params }: Props) {
   return question ? { title: question.title, description: question.body.slice(0, 155), alternates: { canonical: "/q/" + slug } } : { title: "Question unavailable" };
 }
 
-function Byline({ profile, posted }: { profile?: Profile; posted: string }) {
+function Byline({ profile, posted, editorial = false }: { profile?: Profile; posted: string; editorial?: boolean }) {
   return <div className="thread-byline">
-    <span className="thread-avatar" aria-hidden="true">{profile?.display_name.slice(0, 1).toUpperCase() ?? "?"}</span>
-    {profile ? <Link href={"/u/" + profile.username}>{profile.display_name}</Link> : <span>Former member</span>}
+    <span className="thread-avatar" aria-hidden="true">{editorial ? "C" : profile?.display_name.slice(0, 1).toUpperCase() ?? "?"}</span>
+    {editorial ? <span>CampusRelay editorial</span> : profile ? <Link href={"/u/" + profile.username}>{profile.display_name}</Link> : <span>Former member</span>}
     <ProfileBadges badges={profile?.profile_badges?.map(({ badge }) => badge) ?? []} />
     <time dateTime={posted}>{relativeDate(posted)}</time>
   </div>;
@@ -111,7 +111,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
     <article className="card thread-post">
       <div className="question-tags"><StatusPill status={question.status} />{topic && <Link className="badge" href={"/board?topic=" + topic.slug}>{topic.name}</Link>}{campus && <Link className="badge" href={"/universities/" + campus.slug}>{campus.name}</Link>}</div>
       <h1>{question.title}</h1>
-      <Byline profile={profiles.get(question.author_id ?? "")} posted={question.created_at} />
+      <Byline profile={profiles.get(question.author_id ?? "")} posted={question.created_at} editorial={question.editorial} />
       <p className="question-body">{question.body}</p>
       {question.primary_topic === "visas" && <p className="notice">For current immigration requirements, check <Link href="/resources">official sources</Link>. Community experiences vary.</p>}
       <div className="thread-actions">
@@ -150,7 +150,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
         const voted = !!votes?.data?.some(({ answer_id }) => answer_id === answer.id);
         return <article id={"answer-" + answer.id} className={"thread-answer" + (isAccepted ? " thread-answer-accepted" : "")} key={answer.id}>
           {isAccepted && <p className="thread-accepted-label"><Check size={16} /> Accepted answer</p>}
-          <div className="thread-answer-header"><Byline profile={profiles.get(answer.author_id ?? "")} posted={answer.updated_at} />
+          <div className="thread-answer-header"><Byline profile={profiles.get(answer.author_id ?? "")} posted={answer.updated_at} editorial={answer.editorial} />
             <div className="question-tags"><span className="badge">{answerTypes[answer.answer_type]}</span>{review && <span className="badge purple">{reviewLabel(review.due_at, review.result)}</span>}</div>
           </div>
           <p className="question-body">{answer.body}</p>

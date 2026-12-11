@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import starterDiscussions from "../../content/starter-discussions.json";
 
 const author = "10000000-0000-4000-8000-000000000001";
 const guide = "10000000-0000-4000-8000-000000000002";
@@ -221,5 +222,28 @@ describe("real SQL migration, data integrity and RLS", () => {
     expect(rows.rows).toEqual([{ helpful_count: 0, author_id: null }]);
     expect((await as(moderator, () => db.query("select action from public.moderation_log where target_id=$1 and action='user_deleted'", [guide]))).rows).toHaveLength(1);
     await expect(ask("A deleted account cannot keep posting", guide)).rejects.toThrow(/Verify your email/);
+  });
+
+  it("publishes a complete editorial collection only once and restricts the welcome controls", async () => {
+    const publish = (user: string) => as(user, () => db.query(
+      "select public.relay_admin_publish_starters($1::jsonb) as published", [JSON.stringify(starterDiscussions)],
+    ));
+    await expect(publish(author)).rejects.toThrow(/Administrator access required/);
+    expect((await publish(moderator)).rows).toEqual([{ published: 28 }]);
+    expect((await publish(moderator)).rows).toEqual([{ published: 0 }]);
+    const starters = await as(null, () => db.query(
+      "select status,count(*)::int as total,sum(answer_count)::int as answers from public.questions where editorial group by status order by status",
+    ));
+    expect(starters.rows).toEqual([
+      { status: "discussion", total: 12, answers: 12 },
+      { status: "open", total: 4, answers: 0 },
+      { status: "resolved", total: 12, answers: 12 },
+    ]);
+    const welcome = () => db.query("select title from public.site_messages where id='founder-welcome'");
+    await expect(as(null, welcome)).rejects.toThrow(/permission denied/);
+    expect((await as(author, welcome)).rows).toEqual([{ title: "A note from the founder" }]);
+    await expect(as(author, () => db.query("select public.relay_admin_founder_note('Unauthorized edit','This member is not an administrator.')"))).rejects.toThrow(/Administrator access required/);
+    await as(author, () => db.query("select public.relay_read_founder_note()"));
+    expect((await db.query("select founder_note_read_at is not null as seen from public.user_preferences where user_id=$1", [author])).rows).toEqual([{ seen: true }]);
   });
 });

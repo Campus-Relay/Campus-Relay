@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bell, Bookmark, Plus, Settings } from "lucide-react";
 import { Empty, PageHeading, QuestionCard, SectionHeading } from "@/components/shared";
+import { FounderNote } from "@/components/founder-note";
 import { buttonVariants } from "@/components/ui/button";
 import { requireMember } from "@/lib/access";
 import { rank, relativeDate } from "@/lib/community";
@@ -28,6 +29,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
   const xp = Number(points.data?.[0]?.points ?? 0);
   return <>
     <PageHeading title={profile ? "Hi, " + profile.display_name : "Your dashboard"} description="See your questions, answers and matches."><Link href="/ask" className={buttonVariants()}><Plus size={16} /> Ask a question</Link></PageHeading>
+    <FounderNote db={db} id={id} />
     {["question", "edit"].includes(one(params.submitted)) && <p className="notice">Your submission is pending review. It will appear on the board once approved.</p>}
     <div className="card panel dashboard-overview"><div className="dashboard-reputation"><span className="badge">{rank(xp)}</span><h2>{xp} XP</h2><p className="muted">Your CampusRelay reputation</p></div><div className="row-actions">
       <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/notifications"><Bell size={15} /> Notifications</Link>

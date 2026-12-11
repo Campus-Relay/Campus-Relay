@@ -1,0 +1,232 @@
+[
+  {
+    "slug": "student-pass-first-steps",
+    "topic": "visas",
+    "title": "Where should I start with my Malaysia student pass?",
+    "question": "I have an offer from a Malaysian university. I want a clear first step and a way to check which instructions apply to my intake.",
+    "answer": "Ask your university’s international office for its intake-specific checklist and confirm who submits each part. Keep a private folder for your offer, documents and official receipts. Use EMGS to check the latest public guidance and status options. Before making travel plans, ask the university to confirm your next step in writing.",
+    "accepted": true,
+    "source": "https://visa.educationmalaysia.gov.my/"
+  },
+  {
+    "slug": "student-pass-application-status",
+    "topic": "visas",
+    "title": "How can I check progress on my student pass application?",
+    "question": "The person assisting me says my application is processing. What information should I use to follow up without sharing private documents on a public forum?",
+    "answer": "Use the official EMGS status service or contact the university office handling your application. Include any reference number only in your private exchange with them. Ask what stage the application is at, whether anything is missing and when the office recommends checking again. Save the official reply with your application records.",
+    "accepted": false,
+    "source": "https://visa.educationmalaysia.gov.my/"
+  },
+  {
+    "slug": "travel-before-approval",
+    "topic": "visas",
+    "title": "What should I confirm before booking my flight to Malaysia?",
+    "question": "My intake starts soon and flights are getting expensive. What can I do now while my travel dates and arrival steps are still uncertain?",
+    "answer": "Get written confirmation from your university about when to travel, what documents to carry and how arrival reporting works for your case. Keep a flexible booking shortlist and compare change terms. Avoid relying on a friend’s timeline since arrival instructions can differ by application and nationality.",
+    "accepted": true,
+    "source": "https://educationmalaysia.gov.my/get-in-touch/faq"
+  },
+  {
+    "slug": "renewal-reminder",
+    "topic": "visas",
+    "title": "What should I ask the university about student pass renewal?",
+    "question": "I would like to set calendar reminders and avoid finding out about a missing document at the last minute.",
+    "answer": "Ask the international office when it wants you to start, which academic or identity documents it needs, and what to do if you have travel planned. Set reminders based on its written instructions, including time to collect anything from another department. Keep passport details and references in a private file.",
+    "accepted": false,
+    "source": "https://visa.educationmalaysia.gov.my/"
+  },
+  {
+    "slug": "first-rental-viewing",
+    "topic": "housing",
+    "title": "What should I check during my first rental viewing?",
+    "question": "I’m comparing rooms near campus, and listings look similar. I want to know what questions will actually help me choose a place.",
+    "answer": "Test the route to campus and inspect the room, shared bathroom, locks, mobile signal and laundry access. Ask which bills are included, who handles repairs and how guests, cooking and quiet hours work. Get an itemized quote and read the agreement before paying. Keep receipts and take dated inventory photos with permission.",
+    "accepted": true
+  },
+  {
+    "slug": "temporary-room-first-week",
+    "topic": "housing",
+    "title": "Should I book temporary housing for my first week?",
+    "question": "I’m arriving from overseas and haven’t seen any of the long-term rooms in person. How can I keep my options open?",
+    "answer": "Compare the university’s short-stay options with a cancellable booking near a reliable route to campus. Ask about late arrival, luggage and check-in. Schedule two or three viewings once you know your orientation timetable. A short stay gives you time to compare the actual commute and conditions without committing sight unseen.",
+    "accepted": false
+  },
+  {
+    "slug": "compare-campus-commutes",
+    "topic": "housing",
+    "title": "How can I tell if a rental commute works on class days?",
+    "question": "Many listings describe themselves as near university, but I’m unsure how that translates into a morning commute.",
+    "answer": "Map the door-to-classroom journey for your likely timetable. Check the walk to the stop, transfer time, campus gate and the route home after evening classes. If possible, do the trip once at a busy time. Compare monthly transit and occasional ride costs alongside the rent.",
+    "accepted": true
+  },
+  {
+    "slug": "roommate-questions",
+    "topic": "housing",
+    "title": "What should I discuss with potential housemates before moving in?",
+    "question": "I’m considering a shared rental and want to know which expectations are worth agreeing on ahead of time.",
+    "answer": "Discuss cleaning, kitchen storage, guests, overnight noise and how bills are split. Ask whether everyone is signing the same agreement and how someone leaving early would affect others. Put shared arrangements in writing and take a move-in inventory of the common areas together.",
+    "accepted": false
+  },
+  {
+    "slug": "check-programme-accreditation",
+    "topic": "admissions",
+    "title": "How do I verify the accreditation of a Malaysian degree programme?",
+    "question": "I have offers for programmes with similar names and want to confirm the exact qualification and campus before accepting.",
+    "answer": "Search the Malaysian Qualifications Register using the institution, programme title and qualification level. Match the campus, delivery mode and other details to your offer. If something differs or you cannot locate the entry, ask the university and MQA for clarification before relying on the listing.",
+    "accepted": true,
+    "source": "https://www2.mqa.gov.my/mqr/"
+  },
+  {
+    "slug": "offer-letter-checklist",
+    "topic": "admissions",
+    "title": "What should I check before accepting my university offer?",
+    "question": "I’m excited to accept, but I want to make sure I read the conditions and understand the next steps.",
+    "answer": "Check the programme name, campus, actual start date, entry conditions, acceptance deadline and deposit terms. Ask which documents are still outstanding and whether the offer is conditional. Use the university’s published contacts to confirm the payment instructions, then keep a copy of the acceptance and receipt.",
+    "accepted": true
+  },
+  {
+    "slug": "credit-transfer-documents",
+    "topic": "admissions",
+    "title": "What should I send when asking for a credit transfer?",
+    "question": "I already completed a few modules and want the new university to assess whether any can count toward my programme.",
+    "answer": "Ask its admissions team what it requires before you request official copies. Typical documents to have ready are your transcript, module outlines, contact hours and grading scale. Ask when the decision is issued and whether it affects fees, programme duration or which semester you enter.",
+    "accepted": false
+  },
+  {
+    "slug": "intake-deferral",
+    "topic": "admissions",
+    "title": "What should I ask if I need to defer to another intake?",
+    "question": "My travel timeline may change, so I want to understand the academic and payment implications before requesting a deferral.",
+    "answer": "Ask admissions for the next available intake for your exact programme, how to submit a written request and whether any payments can be carried forward. If your student pass application has started, separately ask the international office which steps or documents need to change. Keep the updated offer and written approval.",
+    "accepted": false
+  },
+  {
+    "slug": "first-month-budget",
+    "topic": "finances",
+    "title": "How should I build a realistic first-month student budget?",
+    "question": "I know roughly what my monthly rent will be, but I’m not sure what other costs to plan for when I first arrive.",
+    "answer": "Split your budget into one-time arrival costs and normal weekly spending. Add housing deposits, temporary accommodation, airport transport, a SIM, basic supplies, food, local travel and an emergency buffer. Keep tuition and required fees separate so they don’t accidentally look like discretionary spending.",
+    "accepted": true
+  },
+  {
+    "slug": "compare-tuition-quotes",
+    "topic": "finances",
+    "title": "How can I compare the actual cost of two degree offers?",
+    "question": "The fee figures use different formats and I’m not sure whether they cover a year, a semester or the full programme.",
+    "answer": "Request an itemized fee schedule for your intake and programme. Compare the covered periods, registration, lab or exam charges, applicable taxes and when any credits or scholarships are applied. Make a timeline of payment dates, then convert the totals using one consistent exchange-rate assumption.",
+    "accepted": true
+  },
+  {
+    "slug": "scholarship-renewal-terms",
+    "topic": "finances",
+    "title": "What should I check about keeping a scholarship after the first semester?",
+    "question": "The award letter lists an initial discount. What questions should I ask before treating it as part of my full-degree budget?",
+    "answer": "Ask whether the award renews automatically, what academic and enrolment conditions apply, and whether a separate renewal application is needed. Ask what happens if you change programme, defer or fall below a threshold. Use the written award terms to make a second budget that still works if the discount changes.",
+    "accepted": false
+  },
+  {
+    "slug": "payment-instructions-safe",
+    "topic": "finances",
+    "title": "How can I verify tuition payment instructions safely?",
+    "question": "I received payment instructions by message and want to avoid sending money to the wrong account.",
+    "answer": "Open the university’s official student portal yourself or call the finance office using a number from its official website. Confirm the recipient and reference requirements there, especially if bank details have changed. Keep a receipt and ask how to confirm that the payment was credited to your account.",
+    "accepted": false
+  },
+  {
+    "slug": "orientation-first-day",
+    "topic": "campus-life",
+    "title": "What should I do before my first orientation day?",
+    "question": "I don’t know the campus yet and want to avoid missing a registration session or arriving at the wrong building.",
+    "answer": "Check the official programme for the venue, session times and check-in instructions. Save the campus map and international office contact offline. Make a short list of things to confirm, such as your student ID, timetable, portal access and module registration. Ask which sessions are compulsory if the schedule is unclear.",
+    "accepted": true
+  },
+  {
+    "slug": "join-student-clubs",
+    "topic": "campus-life",
+    "title": "What is an easy way to meet people during the first two weeks?",
+    "question": "I’m arriving without friends and large events can feel overwhelming. I’d like a manageable way to get involved.",
+    "answer": "Pick one recurring club, team or volunteering activity you actually want to try. Ask orientation hosts for a buddy programme and invite a classmate for a short campus walk or lunch. Repeated small commitments make it easier to see familiar people than trying to meet everyone in one day.",
+    "accepted": false
+  },
+  {
+    "slug": "office-hours-first-visit",
+    "topic": "campus-life",
+    "title": "How should I prepare for my first lecturer office hours?",
+    "question": "I have questions about a module but I’m unsure what to bring or how to explain where I’m stuck.",
+    "answer": "Write down two or three specific questions and bring the brief or the part of your attempt that shows the problem. Start with what you tried and what you need clarified. Note the lecturer’s advice and confirm any changes to deadlines or requirements through the official module channel.",
+    "accepted": true
+  },
+  {
+    "slug": "campus-accommodations",
+    "topic": "campus-life",
+    "title": "Who should I contact about accessibility arrangements at university?",
+    "question": "I want to understand what learning and campus adjustments are available before classes begin.",
+    "answer": "Ask student services for the accessibility or disability support office and its confidential intake process. Explain the practical arrangements you need and ask about timelines, supporting documents and who will receive them. Check the routes and facilities you will use most often with the campus team.",
+    "accepted": false
+  },
+  {
+    "slug": "arrival-offline-folder",
+    "topic": "getting-settled",
+    "title": "What should I save offline before landing in Malaysia?",
+    "question": "I’m worried I won’t have mobile data immediately. What information will I need in the first few hours?",
+    "answer": "Save your accommodation address, transport plan, emergency contacts and university arrival instructions so you can read them offline. Carry accessible copies of the travel documents required for your case. Keep backups secure and avoid sharing sensitive files in group chats. Arrange a way to check in with someone once you reach your accommodation.",
+    "accepted": true,
+    "source": "https://experience.educationmalaysia.gov.my/"
+  },
+  {
+    "slug": "first-week-checklist",
+    "topic": "getting-settled",
+    "title": "What should I prioritize in my first week in Malaysia?",
+    "question": "My list is getting long and I’d like to separate the things that need attention now from things I can do later.",
+    "answer": "Start with a safe place to stay, a working phone, your route to campus and any university arrival or registration appointments. Keep a list of questions for the international office. Once your timetable is confirmed, schedule lower-priority errands around it and keep one evening free to rest or deal with anything delayed.",
+    "accepted": true
+  },
+  {
+    "slug": "sim-plan-compare",
+    "topic": "getting-settled",
+    "title": "How should I compare prepaid SIM and eSIM options?",
+    "question": "I need reliable data for travel and classes. I don’t know what to check beyond the advertised data allowance.",
+    "answer": "Check that your phone is unlocked and supports the SIM format. Compare campus and housing coverage, hotspot allowances, plan renewal and expiry rules. Ask the provider what identification it needs and how you can top up. A simple short-term plan can give you time to see what your actual usage looks like.",
+    "accepted": false
+  },
+  {
+    "slug": "clinic-campus-contact",
+    "topic": "getting-settled",
+    "title": "Where can I find campus health and support contacts?",
+    "question": "I want a small contact list I can use if I need help after arriving and do not know which office to start with.",
+    "answer": "Ask student services for its clinic, counselling, accessibility and after-hours contact information. Check your insurance documents for its helpline, claim steps and approved providers. Save contacts offline and ask which services take walk-ins. For any urgent situation, use the official local emergency route given in your university’s safety guidance.",
+    "accepted": false
+  },
+  {
+    "slug": "move-out-inventory",
+    "topic": "housing",
+    "title": "What helped you avoid deposit disputes when moving out?",
+    "question": "If you’ve rented near campus, which parts of the inventory, key handover or final inspection helped most when it was time to move out?",
+    "answer": null,
+    "accepted": false
+  },
+  {
+    "slug": "first-semester-study-groups",
+    "topic": "campus-life",
+    "title": "How did you find a good study group in your first semester?",
+    "question": "Share one approach that worked for you in tutorials, lab sessions or student clubs, especially if your university is still new to you.",
+    "answer": null,
+    "accepted": false
+  },
+  {
+    "slug": "packing-lesson",
+    "topic": "getting-settled",
+    "title": "What do you wish you had packed for your first week?",
+    "question": "If you moved to Malaysia for university, share one item you used immediately and one item you could easily have picked up after arriving.",
+    "answer": null,
+    "accepted": false
+  },
+  {
+    "slug": "student-budget-habits",
+    "topic": "finances",
+    "title": "Which simple habit helped you stay on budget as a student?",
+    "question": "Share how you planned groceries, transport or shared costs as a student. Tips that don’t depend on specific prices are especially welcome.",
+    "answer": null,
+    "accepted": false
+  }
+]

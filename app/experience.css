@@ -217,3 +217,7 @@ a.thread-count:hover { text-decoration: underline; }
   .dashboard-overview { grid-template-columns: minmax(0, 1fr); }
   .board-live { gap: 5px; }
 }
+.founder-note { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; align-items: start; padding: 16px; margin-bottom: 16px; background: #f0f6e9; }
+.founder-note h2 { color: var(--forest); font-size: 19px; font-weight: 730; margin-bottom: 4px; }
+.founder-note p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.founder-note-icon { display: grid; place-items: center; background: #d9f99d; color: var(--forest); border-radius: 10px; width: 36px; height: 36px; }
