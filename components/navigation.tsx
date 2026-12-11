@@ -13,7 +13,7 @@ const navigation = [
 ];
 
 export function Brand() {
-  return <Link href="/" className="brand"><Image src="/brand/icon.svg" width={34} height={32} alt="" /><span>campusrelay<span className="brand-dot">.</span></span></Link>;
+  return <Link href="/" className="brand"><Image src="/brand/icon.svg" width={34} height={30} alt="" /><span>campusrelay<span className="brand-dot">.</span></span></Link>;
 }
 
 export function Navigation({ username, moderator }: { username: string | null; moderator: boolean }) {

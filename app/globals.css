@@ -34,6 +34,7 @@ h3 { letter-spacing: -.025em; }
 .brand { display: inline-flex; align-items: center; gap: 6px; color: var(--forest); font-size: 24px; font-weight: 760; letter-spacing: -.08em; width: fit-content; white-space: nowrap; }
 .sidebar .brand { margin: 0 5px 30px; }
 .brand-dot { color: #759e37; }
+.brand img { height: auto; }
 .nav-caption { margin: 12px 12px 8px; color: var(--muted); font-size: 11px; font-weight: 670; text-transform: uppercase; letter-spacing: .12em; }
 .nav-link { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 2px 0; padding: 8px 11px; border-radius: 9px; font-size: 13px; font-weight: 540; color: #465b52; }
 .nav-link svg { flex: none; }

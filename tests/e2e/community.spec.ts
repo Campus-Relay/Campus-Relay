@@ -41,7 +41,7 @@ for (const width of [1440, 375]) {
   test("moderated guide journey at " + width + "px", async ({ browser }) => {
     test.setTimeout(105000);
     const suffix = width.toString(36) + Date.now().toString(36);
-    const settings = { viewport: { width, height: 900 } };
+    const settings = { baseURL: testOrigin, viewport: { width, height: 900 } };
     const [guideContext, authorContext, adminContext, viewerContext] = await Promise.all([
       browser.newContext(settings), browser.newContext(settings), browser.newContext(settings), browser.newContext(settings),
     ]);
@@ -65,6 +65,7 @@ for (const width of [1440, 375]) {
       await expect(guideCard.getByRole("status")).toContainText("Account updated");
 
       await viewer.goto("/board");
+      await expect(viewer.getByRole("status").filter({ hasText: "Live updates" })).toBeVisible({ timeout: 20000 });
       await viewer.evaluate(() => { document.body.dataset.launchFixture = "present"; });
       await author.goto("/ask");
       const title = "How can I find student housing near campus " + suffix + "?";

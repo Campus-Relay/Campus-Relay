@@ -7,6 +7,13 @@
   transition: transform 200ms ease;
 }
 .hero-caption svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero { animation: hero-enter .35s ease-out; }
+}
+@keyframes hero-enter {
+  from { opacity: .96; }
+  to { opacity: 1; }
+}
 .hero-visual:hover .hero-caption { transform: translateY(-3px); }
 @keyframes caption-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes caption-drift { 50% { translate: 0 -5px; } }

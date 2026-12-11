@@ -84,4 +84,4 @@ jobs:
         run: |
           npm run start -- --hostname localhost > "$RUNNER_TEMP/campusrelay-next.log" 2>&1 &
           curl --fail --silent --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3000/ -o /dev/null
-          npm run test:e2e -- --workers=1
+          npm run test:e2e -- --workers=1 --reporter=line,github

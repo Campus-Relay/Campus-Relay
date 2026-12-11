@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, MapPin, Plus, Search } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, QuestionCard, ResourceCard, SectionHeading, TopicShortcuts, UniversityCard } from "@/components/shared";
-import { Reveal } from "@/components/reveal";
 import { directory, officialResources, searchQuestions } from "@/lib/data";
 
 export const metadata = { alternates: { canonical: "/" } };
@@ -13,7 +12,7 @@ export default async function Home() {
     searchQuestions(), searchQuestions({ status: "open" }), directory(), officialResources(),
   ]);
   return <div className="home">
-    <Reveal><section className="hero" aria-labelledby="hero-title">
+    <section className="hero" aria-labelledby="hero-title">
       <div className="hero-content">
         <p className="hero-label"><span><MapPin size={14} /></span> For international students in Malaysia</p>
         <h1 id="hero-title">Studying abroad?<br /><em>You’re not on<br className="hero-break" /> your own.</em></h1>
@@ -25,7 +24,7 @@ export default async function Home() {
         <Image src="/images/campus-walk.webp" alt="Three friends talking as they walk through a sunlit university courtyard in Malaysia" fill preload sizes="(max-width: 565px) 95vw, (max-width: 900px) 46vw, 36vw" />
         <span className="hero-caption"><ArrowDownRight size={18} /> Knowledge that travels.</span>
       </div>
-    </section></Reveal>
+    </section>
     <section className="home-section"><SectionHeading title="Explore by topic" description="Find your starting point." href="/board" action="Browse all questions" /><TopicShortcuts /></section>
     <section className="home-section"><SectionHeading title="From the community" href="/board" action="Question board" />
       {recent.unavailable ? <Empty title="The community board is currently unavailable" description="You can still explore the university directory and official resources." compact /> : recent.items.length ? <div className="grid-3">{recent.items.slice(0, 3).map((question) => <QuestionCard key={question.id} question={question} universities={universities} />)}</div> : <Empty title="Start the first conversation" description="Ask about studying or settling in Malaysia. Your question might help someone else, too." href="/ask" action="Ask a question" compact />}

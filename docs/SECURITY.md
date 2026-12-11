@@ -2,8 +2,8 @@
 
 ## Trust boundaries
 
-- Next.js uses Supabase SSR cookies and verifies claims for protected pages and actions. The database checks the session identity again. Core posting and voting require a verified email and a profile. User mode controls matching eligibility only.
-- Every exposed application table has explicit grants and row-level security. Anonymous roles can read visible community content, public profiles and reference directories. They cannot read notification, bookmark, vote, report, role or audit rows. Moderators can read reported content and log moderation actions.
+- Next.js uses Supabase SSR cookies and verifies claims for protected pages and actions. The database checks the session identity again. Core posting and voting require a verified email and a profile. Matching requires the Guide role and the member’s availability and notification preferences.
+- Every exposed application table has explicit grants and row-level security. Anonymous visitors can read approved community content, public profiles and published directories. Only active Admin accounts can review unpublished contributions or reports. Notifications, bookmarks and votes are scoped to their owners.
 - Client requests cannot edit tables directly. Mutations use narrowly scoped RPC functions. Privileged functions use explicit authorization and fixed search paths. Internal helpers are in a non-public schema. Reputation and status updates run in the same transaction as their related operations.
 - Accounts have fixed-window server-side write limits. Monitor the internal rate table and routinely remove old windows after deciding how long to retain them. Supabase Auth manages account-level auth and email limits.
 - Contributions are displayed as escaped text. Source URLs are validated and never fetched automatically. Links open with isolated browsing context and referrer controls.
@@ -11,16 +11,16 @@
 
 ## Process deletion requests
 
-1. Review outstanding requests in the Supabase SQL Editor by selecting `user_id, deletion_requested_at` from `public.user_preferences` where the timestamp is set. This data is accessible only to the member and project operators. The request disables matching and can be read again from settings.
+1. Review outstanding requests in the Supabase SQL Editor by selecting `user_id, deletion_requested_at` from `public.user_preferences` where the timestamp is set. The request disables matching and is visible to the member in Settings.
 2. Verify the request against the account UUID. Review posts and review notes for personal data the student may have entered. Hide or redact identifiable material when appropriate before proceeding.
-3. Remove the selected account using **Authentication → Users**. Deletion cascades to preferences, expertise, votes, bookmarks, notifications, roles and reputation belonging to that account. Questions and answers use a null author to preserve the public conversation. Audit, report attribution and review attribution retain their contents with the reference cleared.
-4. After removal, apply the maintenance procedure below to repair the public helpful counts. Existing vote XP for recipients can be reviewed using the deleted voter UUID. Record completion in the operator’s support record. Review Supabase backups and hosting retention separately.
+3. Open **Admin → Users**, find the verified account, then use **Permanently delete account** with its exact UUID and an audit reason. Deletion cascades to the member’s preferences, expertise, votes, bookmarks, notifications, role and reputation. Questions, answers and comments retain their text and clear the author reference. Audit events, reports and review notes retain their text and clear the member reference.
+4. The admin action recalculates the affected helpful counts and reverses the deleted member’s vote XP in the same transaction. Record completion in the operator’s support record and review Supabase backup retention separately.
 
 ## Production review before public registration
 
 Confirm the operator contact, retention process, terms and privacy notice with the project owner. Exercise the real Supabase roles and production email configuration. Run the browser workflows on an isolated project before enabling production signups. The local SQL suite checks the policy logic using actual PostgreSQL with test identities. It cannot check host-specific SMTP, PostgREST or Realtime settings.
 
-An operator can reconcile helpful counts after deleting an account by running the following as the project owner:
+If a project operator deleted an account directly in Supabase Auth, they can reconcile public helpful counts using the following SQL:
 
 ```sql
 begin;
