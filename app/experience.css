@@ -172,7 +172,7 @@ a.thread-count:hover { text-decoration: underline; }
 @media (max-width: 1040px) {
   .board-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 720px) {
+@media (max-width: 780px) {
   .board-layout { grid-template-columns: minmax(0, 1fr); }
   .access-layout { grid-template-columns: minmax(0, 1fr); max-width: 510px; margin-block: 8px; }
   .access-aside { display: none; }

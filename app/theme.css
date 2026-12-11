@@ -37,10 +37,9 @@
 
 /* Surfaces */
 [data-theme="dark"] .sidebar,
-[data-theme="dark"] .topbar,
 [data-theme="dark"] .card,
-[data-theme="dark"] .mobile-nav,
-[data-theme="dark"] .mobile-menu nav,
+[data-theme="dark"] .mobile-menu-panel,
+[data-theme="dark"] .mobile-menu summary,
 [data-theme="dark"] .site-tour,
 [data-theme="dark"] .kanban-toolbar,
 [data-theme="dark"] .kanban-lane .board-row.kanban-card,
@@ -54,15 +53,29 @@
 [data-theme="dark"] .button-outline,
 [data-theme="dark"] .kanban-mobile a { background: var(--surface); }
 
+[data-theme="dark"] .topbar { background: rgba(16, 29, 24, 0.92); }
+[data-theme="dark"] .mobile-nav { background: rgba(16, 29, 24, 0.94); box-shadow: 0 -6px 20px #00000040; }
+
 [data-theme="dark"] .empty,
 [data-theme="dark"] .founder-note,
 [data-theme="dark"] .dashboard-overview,
 [data-theme="dark"] .sidebar-note,
 [data-theme="dark"] .top-search,
+[data-theme="dark"] .mobile-menu-search,
 [data-theme="dark"] .board-row:hover,
 [data-theme="dark"] .board-column,
 [data-theme="dark"] .thread-sources a,
 [data-theme="dark"] .tour-float { background: var(--surface-soft); }
+
+[data-theme="dark"] .contributor { background: #142a21; border-color: #244536; }
+[data-theme="dark"] .contributor p { color: #c4d7ca; }
+[data-theme="dark"] .path-icon { background: #1c362a; color: var(--lime); }
+[data-theme="dark"] .path-step { background: var(--surface-2); color: var(--muted); }
+[data-theme="dark"] .lane-jump-pill:hover { background: var(--surface-2); }
+[data-theme="dark"] .resource-card p.resource-description { color: #bfd1c4; }
+[data-theme="dark"] a.card:hover { border-color: #3a5b48; box-shadow: 0 8px 20px -10px #00000066; }
+[data-theme="dark"] .top-signin:hover { background: var(--surface-2); }
+[data-theme="dark"] .mobile-menu-search button { background: #214031; color: var(--lime); }
 
 [data-theme="dark"] .site-tour,
 [data-theme="dark"] .kanban-toolbar,
@@ -70,8 +83,12 @@
 [data-theme="dark"] .empty { border-color: #2c4736; }
 
 /* Brand surfaces keep a dark green base while brand text turns light. */
-[data-theme="dark"] .hero,
+[data-theme="dark"] .hero { background: radial-gradient(circle at 12% 14%, #17493d 0%, #0c2a23 60%, #081e19 100%); border-color: #1c4438; }
 [data-theme="dark"] .access-aside { background: #0c2a23; }
+[data-theme="dark"] .hero-search { background: #132821; color: var(--ink); border: 1px solid #2b5043; }
+[data-theme="dark"] .hero-search input { color: var(--ink); }
+[data-theme="dark"] .hero-search button { background: #234d3e; color: var(--lime); }
+[data-theme="dark"] .hero-search button:hover { background: var(--lime); color: #103d35; }
 [data-theme="dark"] .button-primary { background: #2f6a55; color: #f2fbf2; }
 [data-theme="dark"] .button-primary:hover { background: #3b7d65; }
 [data-theme="dark"] .button-outline { color: var(--forest); border-color: var(--border); }
@@ -87,6 +104,10 @@
 [data-theme="dark"] .tour-art-card,
 [data-theme="dark"] .hero-caption,
 [data-theme="dark"] .skip-link,
+[data-theme="dark"] .mobile-ask-pill,
+[data-theme="dark"] .contributor-eyebrow,
+[data-theme="dark"] .top-avatar,
+[data-theme="dark"] .button-lime,
 [data-theme="dark"] .mobile-ask svg { color: #103d35; }
 
 /* Navigation and menus */

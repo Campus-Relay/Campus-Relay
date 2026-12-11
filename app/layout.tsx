@@ -25,7 +25,21 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <a className="skip-link" href="#main">Skip to content</a>
     <Navigation username={profile?.display_name ?? (member ? "My account" : null)} moderator={Boolean(moderator)} />
     <div className="site-body"><main id="main" className="main-content">{children}</main>
-      <footer className="footer"><span>© {new Date().getFullYear()} CampusRelay</span><nav aria-label="Site information"><SiteTour signedIn={Boolean(member)} /><Link href="/guidelines">Guidelines</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></footer>
+      <footer className="footer">
+        <div className="footer-brand">
+          <span>© {new Date().getFullYear()} CampusRelay</span>
+          <span className="footer-tagline">Student-to-student guidance for studying in Malaysia</span>
+        </div>
+        <nav aria-label="Site information">
+          <SiteTour signedIn={Boolean(member)} />
+          <Link href="/board">Board</Link>
+          <Link href="/universities">Universities</Link>
+          <Link href="/resources">Resources</Link>
+          <Link href="/guidelines">Guidelines</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </nav>
+      </footer>
     </div>
   </body></html>;
 }
