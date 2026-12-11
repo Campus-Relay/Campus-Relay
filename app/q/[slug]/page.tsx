@@ -7,7 +7,6 @@ import { ProfileBadges } from "@/components/profile-badges";
 import { Empty, StatusPill } from "@/components/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { answerTypes, reportReasons, topics } from "@/lib/catalog";
-import { authPath } from "@/lib/auth-flow";
 import { relativeDate, dateLabel, reviewLabel } from "@/lib/community";
 import { directory, getQuestion, one, readPage, type Answer, type Profile, type Question, type SearchParams } from "@/lib/data";
 import { database, session } from "@/lib/supabase/server";
@@ -114,7 +113,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
       <h1>{question.title}</h1>
       <Byline profile={profiles.get(question.author_id ?? "")} posted={question.created_at} editorial={question.editorial} anonymous={question.anonymous} />
       <p className="question-body">{question.body}</p>
-      {question.anonymous && <p className="notice" role="status">This anonymous question is public and CampusRelay deletes it {question.expires_at ? "on " + dateLabel(question.expires_at) : "1 day after posting"}. It does not take answers. <Link className="text-link" href={signIn}>Log in</Link> to answer other questions.</p>}
+      {question.anonymous && <p className="notice" role="status">This anonymous question is public and CampusRelay deletes it {question.expires_at ? "on " + dateLabel(question.expires_at) : "1 day after posting"}. Answers and comments posted here are deleted with it.{!member && <> <Link className="text-link" href={signIn}>Log in</Link> to answer.</>}</p>}
       {question.primary_topic === "visas" && <p className="notice">For current immigration requirements, check <Link href="/resources">official sources</Link>. Community experiences vary.</p>}
       <div className="thread-actions">
         {member && !author ? <ActionForm action={questionAction.bind(null, { ...target, type: "vote", enabled: !myQuestionVote?.data })} submit={<><ThumbsUp size={15} /> Helpful · {question.helpful_count}</>} pressed={!!myQuestionVote?.data} compact /> : <span className="thread-count"><ThumbsUp size={15} />{question.helpful_count} helpful</span>}
@@ -136,13 +135,12 @@ export default async function QuestionPage({ params, searchParams }: Props) {
           <Link href={currentPath + "?sort=newest#answers"} aria-current={newest ? "page" : undefined}>Newest</Link>
         </nav>}
       </header>
-      {question.anonymous ? <div className="thread-compose thread-guest card" id="write-answer">
-        <p>Anonymous questions close after 1 day and do not take answers. Log in to ask your own question and to answer others.</p><Link className={buttonVariants({ size: "sm" })} href={authPath("/auth", currentPath)}>Log in</Link>
-      </div> : member ? <details className="thread-compose card" id="write-answer">
+      {member ? <details className="thread-compose card" id="write-answer">
         <summary><MessageCircle size={18} /> Write an answer</summary>
         <div className="thread-compose-form"><AnswerEditor question={question} /></div>
       </details> : <div className="thread-compose thread-guest card" id="write-answer">
-        <p>You must log in to answer questions.</p><Link className={buttonVariants({ size: "sm" })} href={signIn}>Log in to answer</Link>
+        <p>{question.anonymous ? "You must log in to answer this anonymous question." : "You must log in to answer questions."}</p>
+        <Link className={buttonVariants({ size: "sm" })} href={signIn}>Log in to answer</Link>
       </div>}
       {answers.length === 0 && <Empty title="No answers here yet" description="Share what helped you and give the next student a place to start." compact />}
       {accepted && <a className="thread-accepted-link" href={"#answer-" + accepted.id}><Check size={16} /> Jump to the accepted answer</a>}

@@ -246,8 +246,13 @@ describe("real SQL migration, data integrity and RLS", () => {
       .toEqual([{ id: anonymousId }]);
     await askAnonymous("Where can a new student open a bank account?");
     await expect(askAnonymous("Is a student bank account free to open?")).rejects.toThrow(/Rate limit reached/);
-    await expect(as(author, () => db.query("select public.relay_save_answer($1,null,$2,'general_information','{}')",
-      [anonymousId, "The international office can give you a letter for the bank."]))).rejects.toThrow(/anonymous question cannot receive answers/);
+    const reply = await as(author, () => db.query<{ id: string }>(
+      "select public.relay_save_answer($1,null,$2,'general_information','{}') as id",
+      [anonymousId, "The international office can give you a letter for the bank."]));
+    expect(reply.rows).toHaveLength(1);
+    expect((await as(null, () => db.query("select id from public.answers where question_id=$1", [anonymousId]))).rows).toEqual([]);
+    await decide(reply.rows[0].id, "answer");
+    expect((await as(null, () => db.query("select id from public.answers where question_id=$1", [anonymousId]))).rows).toEqual([{ id: reply.rows[0].id }]);
     await db.query("update public.questions set created_at=now()-interval '2 days', expires_at=now()-interval '1 day' where anonymous");
     expect((await as(null, () => db.query("select id from public.questions where id=$1", [anonymousId]))).rows).toEqual([]);
     expect((await as(null, () => db.query("select id from public.relay_search('bank account',null,null,null,'newest',0)"))).rows).toEqual([]);
