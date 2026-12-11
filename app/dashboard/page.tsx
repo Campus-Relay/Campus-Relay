@@ -31,6 +31,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
     <PageHeading title={profile ? "Hi, " + profile.display_name : "Your dashboard"} description="See your questions, answers and matches."><Link href="/ask" className={buttonVariants()}><Plus size={16} /> Ask a question</Link></PageHeading>
     <FounderNote db={db} id={id} />
     {["question", "edit"].includes(one(params.submitted)) && <p className="notice">Your submission is pending review. It will appear on the board once approved.</p>}
+    {one(params.submitted) === "rejected" && <p className="notice error">Your submission was not approved automatically. Please review our community guidelines and try again without spam or sensitive personal details.</p>}
     <div className="card panel dashboard-overview"><div className="dashboard-reputation"><span className="badge">{rank(xp)}</span><h2>{xp} XP</h2><p className="muted">Your CampusRelay reputation</p></div><div className="row-actions">
       <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/notifications"><Bell size={15} /> Notifications</Link>
       <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/saved"><Bookmark size={15} /> Saved questions</Link>

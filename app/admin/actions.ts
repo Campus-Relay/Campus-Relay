@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/access";
 import { badgeLabels } from "@/lib/badges";
+import { notifyExistingQuestionMatchesByEmail } from "@/lib/moderation-pipeline";
 import starterDiscussions from "@/content/starter-discussions.json";
 
 type State = { error?: string; success?: string };
@@ -47,6 +48,9 @@ export async function reviewContent(_: State, form: FormData): Promise<State> {
     !["edit", "approved", "rejected"].includes(decision) || body.length < minimum || body.length > maximum ||
     (item === "question" && (title.length < 12 || title.length > 150))) return { error: "Check the content lengths and enter an audit reason of at least five characters." };
   const { error } = await db.rpc("relay_admin_content", { target: target.data, item, decision, title_value: item === "question" ? title : null, body_value: body, reason_value: note.data });
+  if (!error && item === "question" && decision === "approved") {
+    await notifyExistingQuestionMatchesByEmail(target.data);
+  }
   return finish(error, decision === "approved" ? "Content approved." : decision === "rejected" ? "Content rejected." : "Edits saved.");
 }
 

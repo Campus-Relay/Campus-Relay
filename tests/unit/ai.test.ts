@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { aiConfigured, moderateWithAI, selectGuidesWithAI, type CandidateGuide } from "../../lib/ai";
+
+const sampleCandidates: CandidateGuide[] = [
+  {
+    user_id: "10000000-0000-4000-8000-000000000001",
+    display_name: "Guide One",
+    bio: "Helping incoming INTI students with housing and EMGS.",
+    university_name: "INTI International University",
+    expertise_topics: ["Housing", "Visas & immigration"],
+    topic_helpful: 12,
+    accepted_count: 4,
+    verified_count: 1,
+    rejected_count: 0,
+    avg_reply_hours: 3.5,
+    followup_rate: 90,
+    badges: ["senior_guide"],
+    sql_score: 78,
+  },
+  {
+    user_id: "10000000-0000-4000-8000-000000000002",
+    display_name: "Guide Two",
+    bio: "Campus life and clubs.",
+    university_name: "INTI International University",
+    expertise_topics: ["Campus life"],
+    topic_helpful: 3,
+    accepted_count: 1,
+    verified_count: 0,
+    rejected_count: 0,
+    avg_reply_hours: 14,
+    followup_rate: 50,
+    badges: [],
+    sql_score: 42,
+  },
+];
+
+describe("AI moderation and matching fallbacks", () => {
+  it("reports unconfigured AI cleanly and returns null from moderateWithAI without API key", async () => {
+    const previous = process.env.DEEPSEEK_API_KEY;
+    delete process.env.DEEPSEEK_API_KEY;
+    try {
+      expect(aiConfigured()).toBe(false);
+      await expect(
+        moderateWithAI({
+          item: "question",
+          title: "How early should I apply for campus housing?",
+          body: "I am arriving in September and looking for advice on dorms.",
+          topic: "Housing",
+        }),
+      ).resolves.toBeNull();
+    } finally {
+      if (previous !== undefined) process.env.DEEPSEEK_API_KEY = previous;
+    }
+  });
+
+  it("falls back to SQL-ranked candidates when AI is not configured", async () => {
+    const previous = process.env.DEEPSEEK_API_KEY;
+    delete process.env.DEEPSEEK_API_KEY;
+    try {
+      const result = await selectGuidesWithAI({
+        question: {
+          title: "Where can I find housing near INTI?",
+          body: "Looking for safe student accommodation near campus.",
+          primary_topic: "housing",
+          university_name: "INTI International University",
+          language: "English",
+        },
+        candidates: sampleCandidates,
+        slots: 2,
+      });
+      expect(result.selectedIds).toEqual([
+        "10000000-0000-4000-8000-000000000001",
+        "10000000-0000-4000-8000-000000000002",
+      ]);
+      expect(result.reason).toContain("INTI International University");
+    } finally {
+      if (previous !== undefined) process.env.DEEPSEEK_API_KEY = previous;
+    }
+  });
+});

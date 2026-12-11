@@ -280,4 +280,80 @@ describe("real SQL migration, data integrity and RLS", () => {
     await as(author, () => db.query("select public.relay_read_founder_note()"));
     expect((await db.query("select founder_note_read_at is not null as seen from public.user_preferences where user_id=$1", [author])).rows).toEqual([{ seen: true }]);
   });
+
+  it("restricts system moderation and matching RPCs from public roles and runs AI follow-up flow", async () => {
+    const freshGuide = "10000000-0000-4000-8000-000000000005";
+    await db.query("insert into auth.users (id,email_confirmed_at,email) values ($1,now(),'fresh-guide@example.test')", [freshGuide]);
+    await signup(freshGuide, "guide_three");
+    await db.query("insert into public.user_roles values ($1,'guide')", [freshGuide]);
+
+    const aiQuestion = await ask("How early should I apply for campus housing before intake?");
+    await expect(as(null, () => db.query(
+      "select public.relay_system_moderate($1,'question','approved','Automated check passed',true)", [aiQuestion],
+    ))).rejects.toThrow(/permission denied/);
+    await expect(as(author, () => db.query(
+      "select public.relay_system_moderate($1,'question','approved','Automated check passed',true)", [aiQuestion],
+    ))).rejects.toThrow(/permission denied/);
+    await expect(as(freshGuide, () => db.query(
+      "select public.relay_system_match_candidates($1,3,false)", [aiQuestion],
+    ))).rejects.toThrow(/permission denied/);
+    await expect(as(freshGuide, () => db.query(
+      "select public.relay_system_notify_guides($1,array[$2]::uuid[],'matched_question',false)", [aiQuestion, freshGuide],
+    ))).rejects.toThrow(/permission denied/);
+    await expect(as(freshGuide, () => db.query(
+      "select * from public.relay_system_pending_followups()",
+    ))).rejects.toThrow(/permission denied/);
+
+    const modRes = await db.query<{ relay_system_moderate: boolean }>(
+      "select public.relay_system_moderate($1,'question','approved','[AI Auto-Moderation] Clear housing question',true)",
+      [aiQuestion],
+    );
+    expect(modRes.rows[0].relay_system_moderate).toBe(true);
+
+    const logRes = await db.query<{ action: string }>(
+      "select action from public.moderation_log where target_id=$1 and action='ai_question_approved'",
+      [aiQuestion],
+    );
+    expect(logRes.rows).toHaveLength(1);
+
+    const candidates = await db.query<{ payload: { slots: number; candidates: Array<{ user_id: string }> } }>(
+      "select public.relay_system_match_candidates($1,3,false) as payload",
+      [aiQuestion],
+    );
+    expect(candidates.rows[0].payload.slots).toBe(3);
+    expect(candidates.rows[0].payload.candidates.some((c) => c.user_id === freshGuide)).toBe(true);
+
+    const notified = await db.query<{ user_id: string; email: string }>(
+      "select user_id,email from public.relay_system_notify_guides($1,array[$2]::uuid[],'matched_question',false)",
+      [aiQuestion, freshGuide],
+    );
+    expect(notified.rows).toEqual([{ user_id: freshGuide, email: "fresh-guide@example.test" }]);
+
+    // Re-notifying for the same kind is idempotent.
+    const duplicate = await db.query(
+      "select user_id from public.relay_system_notify_guides($1,array[$2]::uuid[],'matched_question',false)",
+      [aiQuestion, freshGuide],
+    );
+    expect(duplicate.rows).toEqual([]);
+
+    // Age question & match notification by 8 hours so it qualifies for a follow-up reminder.
+    await db.query("update public.questions set created_at=now()-interval '8 hours' where id=$1", [aiQuestion]);
+    await db.query(
+      "update public.notifications set created_at=now()-interval '8 hours' where question_id=$1 and recipient_id=$2",
+      [aiQuestion, freshGuide],
+    );
+
+    const followups = await db.query<{ question_id: string; remind_guides: Array<{ user_id: string }> }>(
+      "select question_id,remind_guides from public.relay_system_pending_followups() where question_id=$1",
+      [aiQuestion],
+    );
+    expect(followups.rows).toHaveLength(1);
+    expect(followups.rows[0].remind_guides.some((g) => g.user_id === freshGuide)).toBe(true);
+
+    const reminded = await db.query<{ user_id: string }>(
+      "select user_id from public.relay_system_notify_guides($1,array[$2]::uuid[],'match_followup',false)",
+      [aiQuestion, freshGuide],
+    );
+    expect(reminded.rows).toEqual([{ user_id: freshGuide }]);
+  });
 });

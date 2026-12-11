@@ -11,6 +11,11 @@ import { siteOrigin } from "@/lib/site";
 import { authSchema, profileSchema, questionSchema, answerSchema } from "@/lib/validation";
 import { reportReasons } from "@/lib/catalog";
 import { authPath, pendingEmailCookie } from "@/lib/auth-flow";
+import {
+  processSubmittedAnswer,
+  processSubmittedComment,
+  processSubmittedQuestion,
+} from "@/lib/moderation-pipeline";
 
 type ActionState = { error?: string; success?: string };
 type MutationResult = { error: { code?: string; message: string } | null };
@@ -122,8 +127,22 @@ export async function askQuestion(_: ActionState, form: FormData): Promise<Actio
     extra_topics: data.extra, language_value: data.language,
   });
   if (mutation.error) return result(mutation, "");
+  const slug = String(mutation.data);
+  const moderation = await processSubmittedQuestion({
+    slug,
+    title: data.title,
+    body: data.body,
+    topic: data.topic,
+  });
   revalidatePath("/");
   revalidatePath("/board");
+  if (moderation.status === "approved") {
+    revalidatePath("/q/" + slug);
+    redirect("/q/" + slug + "?posted=approved");
+  }
+  if (moderation.status === "rejected") {
+    redirect("/dashboard?submitted=rejected");
+  }
   redirect("/dashboard?submitted=question");
 }
 
@@ -144,9 +163,20 @@ export async function askAnonymousQuestion(_: ActionState, form: FormData): Prom
     extra_topics: data.extra, language_value: data.language, fingerprint_value: fingerprint,
   });
   if (mutation.error) return result(mutation, "");
+  const slug = String(mutation.data);
+  const moderation = await processSubmittedQuestion({
+    slug,
+    title: data.title,
+    body: data.body,
+    topic: data.topic,
+    isAnonymous: true,
+  });
   revalidatePath("/");
   revalidatePath("/board");
-  redirect("/q/" + String(mutation.data) + "?posted=anonymous");
+  if (moderation.status === "rejected") {
+    return { error: "Your question was not published automatically. Please remove any spam or sensitive personal details and check our guidelines." };
+  }
+  redirect("/q/" + slug + "?posted=anonymous");
 }
 
 export async function editQuestion(q: { id: string; slug: string }, _: ActionState, form: FormData): Promise<ActionState> {
@@ -168,14 +198,29 @@ export async function saveAnswer(q: { id: string; slug: string }, answer: string
     sources: value(form, "sources").split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
   });
   if (!checked.success) return { error: checked.error.issues[0].message };
-  const response = result(await db.rpc("relay_save_answer", {
+  const mutation = await db.rpc("relay_save_answer", {
     target: q.id, edit_id: answer, body_value: checked.data.body, type_value: checked.data.kind, source_urls: checked.data.sources,
-  }), answer ? "Edit submitted for moderation." : "Answer submitted for moderation.");
-  if (!response.error) {
-    revalidatePath(path);
-    revalidatePath("/board");
+  });
+  if (mutation.error) return result(mutation, "");
+
+  const moderation = mutation.data
+    ? await processSubmittedAnswer({
+        id: String(mutation.data),
+        body: checked.data.body,
+        answerType: checked.data.kind,
+        sources: checked.data.sources,
+      })
+    : { status: "pending" as const };
+
+  revalidatePath(path);
+  revalidatePath("/board");
+  if (moderation.status === "approved") {
+    return { success: answer ? "Answer updated and published." : "Answer published to the discussion!" };
   }
-  return response;
+  if (moderation.status === "rejected") {
+    return { error: "Your answer was not approved automatically. Please review our guidelines and remove any spam or personal info." };
+  }
+  return { success: answer ? "Edit submitted for moderation." : "Answer submitted for moderation." };
 }
 
 export async function submitComment(question: { id: string; slug: string }, answer: string | null, _: ActionState, form: FormData): Promise<ActionState> {
@@ -184,7 +229,20 @@ export async function submitComment(question: { id: string; slug: string }, answ
   const body = value(form, "body").trim();
   if (body.length < 3 || body.length > 2000) return { error: "Comments must be 3 to 2,000 characters." };
   const mutation = await db.rpc("relay_submit_comment", { target: question.id, answer_value: answer, body_value: body });
-  return result(mutation, "Comment submitted for moderation.");
+  if (mutation.error) return result(mutation, "");
+
+  const moderation = mutation.data
+    ? await processSubmittedComment({ id: String(mutation.data), body })
+    : { status: "pending" as const };
+
+  if (moderation.status === "approved") {
+    revalidatePath(path);
+    return { success: "Comment published." };
+  }
+  if (moderation.status === "rejected") {
+    return { error: "Your comment was not approved automatically. Please keep replies respectful and on-topic." };
+  }
+  return { success: "Comment submitted for moderation." };
 }
 
 type QuestionCommand = { id: string; slug: string; answer?: string | null } & (

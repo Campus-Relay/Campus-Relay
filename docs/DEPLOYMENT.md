@@ -39,9 +39,14 @@ For Resend, verify a sending domain such as `mail.campusrelay.online` with the e
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the publishable key. With an older Supabase project, use `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead.
    - `NEXT_PUBLIC_SITE_URL` is the actual canonical origin, for example the production domain assigned by Vercel. Keep it identical to the Supabase Site URL, without a trailing slash.
    - `SITE_URL` is optional and server-only. Set it to the main website origin to force every auth email redirect to that host. CampusRelay already treats a `*.vercel.app` value as a deployment host and prefers the host of the request when the configured value is a Vercel URL.
+   - Server-only secrets for automated AI moderation, reliable Guide matching, and custom email reminders (keep strictly server-side, never `NEXT_PUBLIC_*`):
+     - `DEEPSEEK_API_KEY`: DeepSeek API key for automated question/answer/comment moderation and semantic Guide matching.
+     - `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`): Server-only Supabase secret key used exclusively by server actions and the follow-up cron route to execute `relay_system_*` RPCs.
+     - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `CampusRelay <guides@mail.campusrelay.online>`): Used to send instant match notifications and unanswered follow-up emails to Guides.
+     - `CRON_SECRET`: Bearer token protecting `/api/cron/guide-followup` (configured in `vercel.json` on a daily Hobby-compatible schedule; Pro teams can switch it to hourly if desired).
 3. Deploy or redeploy after configuring those variables. Vercel builds public variables into the application, so use a new deployment when they change.
 
-CampusRelay uses no paid AI API or service-role key. SMTP credentials belong in Supabase, and Vercel and GitHub authentication should use the dashboard or CLI sign-in. Never commit `.env.local`.
+SMTP credentials belong in Supabase, and Vercel and GitHub authentication should use the dashboard or CLI sign-in. Never commit `.env.local` or secret keys.
 
 [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github) · [Vercel environment variables](https://vercel.com/docs/environment-variables) · [Vercel Hobby terms](https://vercel.com/docs/plans/hobby)
 

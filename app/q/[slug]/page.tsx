@@ -108,6 +108,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
 
   return <div className="discussion">
     <Link className="back-link" href="/board"><ArrowLeft size={16} /> Back to discussions</Link>
+    {one(search.posted) === "approved" && <p className="notice" role="status">Your question is live on the board and matched with campus Guides.</p>}
     <article className="card thread-post">
       <div className="question-tags"><StatusPill status={question.status} />{topic && <Link className="badge" href={"/board?topic=" + topic.slug}>{topic.name}</Link>}{campus && <Link className="badge" href={"/universities/" + campus.slug}>{campus.name}</Link>}</div>
       <h1>{question.title}</h1>
