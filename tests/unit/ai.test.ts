@@ -50,7 +50,7 @@ describe("AI moderation and matching fallbacks", () => {
 
   it("shares the supported model and JSON settings between moderation and the health probe", async () => {
     vi.stubEnv("DEEPSEEK_API_KEY", "test-only");
-    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+    const request = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({
       choices: [{ message: { content: '{"decision":"approved","confidence":0.94,"reason":"Helpful student response"}' } }],
     }));
     vi.stubGlobal("fetch", request);
@@ -58,7 +58,7 @@ describe("AI moderation and matching fallbacks", () => {
     await expect(diagnoseAI()).resolves.toMatchObject({ ok: true, model: "deepseek-flash" });
     expect(request).toHaveBeenCalledTimes(2);
     for (const [, init] of request.mock.calls) {
-      expect(JSON.parse(String(init.body))).toMatchObject({
+      expect(JSON.parse(String(init?.body))).toMatchObject({
         model: "deepseek-flash", thinking: { type: "disabled" }, response_format: { type: "json_object" },
       });
     }
